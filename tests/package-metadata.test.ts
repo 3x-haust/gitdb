@@ -59,6 +59,30 @@ describe("npm publish metadata", () => {
     expect(workflow).not.toContain("npm publish")
   })
 
+  it("defines a credential-gated release workflow for npm publishing", async () => {
+    // Given: npm publishing must use OIDC and must not require npm tokens in CI.
+    const workflow = await readFile(".github/workflows/release.yml", "utf8")
+
+    // When: the release workflow is inspected locally.
+    const requiredTerms = [
+      "workflow_dispatch:",
+      "tags:",
+      "id-token: write",
+      "environment: npm-publish",
+      "startsWith(github.ref, 'refs/tags/v')",
+      "inputs.publish",
+      "corepack pnpm publish:dry-run",
+      "COREPACK_ENABLE_STRICT=0 npm publish --access public",
+      "package-manager-cache: false",
+    ] as const
+
+    // Then: package validation is separate from credential-gated live publishing.
+    for (const term of requiredTerms) {
+      expect(workflow).toContain(term)
+    }
+    expect(workflow).not.toContain("NPM_TOKEN")
+  })
+
   it("defines a dedicated benchmark gate command", () => {
     // Given: CI must validate benchmark evidence instead of only running a benchmark.
     const scripts = packageJson.scripts

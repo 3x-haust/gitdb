@@ -39,6 +39,29 @@ developer shell without a release owner:
 Each live step should write evidence under `evidence/rebuild/` or a release
 artifact before the release owner proceeds to the next step.
 
+## Release Workflow
+
+`.github/workflows/release.yml` is the package release entry point. It supports
+two paths:
+
+- Manual `workflow_dispatch`, which always runs package dry-run validation.
+- Tag pushes matching `v*`, which run the same validation before any publish
+  job can start.
+
+The `dry-run` job runs `corepack pnpm check`, `corepack pnpm test`, `corepack
+pnpm build`, a 25-row benchmark gate, `pack:dry-run`, and `publish:dry-run`.
+It has no npm token dependency.
+
+The `publish` job runs only after `dry-run` succeeds on a `v*` tag and either:
+
+- the workflow was started from a `v*` tag, or
+- a release owner manually started `workflow_dispatch` on a `v*` tag with
+  `publish=true`.
+
+The publish job is bound to the GitHub environment `npm-publish`; configure that
+environment with required reviewers before using it for a live release. The job
+uses GitHub Actions OIDC (`id-token: write`) and does not read `NPM_TOKEN`.
+
 ## Live GitHub Benchmark
 
 `benchmark:github` writes real Git tree commits. It is opt-in and fails before a
@@ -82,8 +105,20 @@ The package metadata is configured for public npm publishing with provenance:
 
 The preferred live path is npm trusted publishing from GitHub Actions, using
 OpenID Connect rather than a long-lived `NPM_TOKEN`. Configure the npm package
-trusted publisher to point at this repository and the release workflow. The
-workflow must include:
+trusted publisher to point at this repository and the release workflow:
+
+```text
+Organization or user: 3x-haust
+Repository: gitdb
+Workflow filename: release.yml
+Environment name: npm-publish
+Allowed actions: npm publish
+```
+
+npm trusted publishing currently requires npm CLI 11.5.1 or later and Node
+22.14.0 or later on a GitHub-hosted runner. The release workflow uses Node 24
+and disables package-manager caching in the release build. The workflow must
+include:
 
 ```yaml
 permissions:
@@ -93,8 +128,9 @@ permissions:
 
 The release job should run `corepack pnpm check`, `corepack pnpm test`,
 `corepack pnpm build`, `corepack pnpm pack:dry-run`, and then `npm publish
---access public --provenance` only from a manual dispatch or tag-gated release
-path. Official reference: https://docs.npmjs.com/trusted-publishers/
+--access public` only from a `v*` tag-gated release path.
+Trusted publishing automatically uses OIDC for authentication and provenance.
+Official reference: https://docs.npmjs.com/trusted-publishers/
 
 ## GitHub Release
 
