@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { describe, expect, it } from "vitest"
 import packageJson from "../package.json" with { type: "json" }
 
@@ -36,5 +37,36 @@ describe("npm publish metadata", () => {
     expect(publish).toBe(
       "corepack pnpm build && COREPACK_ENABLE_STRICT=0 npm publish --dry-run --access public",
     )
+  })
+
+  it("defines a local CI workflow for the runtime contract", async () => {
+    // Given: CI is the first public contract gate before storage-engine changes.
+    const workflow = await readFile(".github/workflows/ci.yml", "utf8")
+
+    // When: the workflow is inspected locally.
+    const requiredCommands = [
+      "corepack pnpm check",
+      "corepack pnpm test",
+      "corepack pnpm build",
+      "GITDB_BENCH_ROWS=25 corepack pnpm benchmark:gate",
+      "corepack pnpm pack:dry-run",
+    ] as const
+
+    // Then: every gate needed for the baseline rebuild is enforced by CI.
+    for (const command of requiredCommands) {
+      expect(workflow).toContain(command)
+    }
+    expect(workflow).not.toContain("npm publish")
+  })
+
+  it("defines a benchmark gate smoke command before the full evaluator lands", () => {
+    // Given: CI must stay runnable before the stricter benchmark gate is implemented.
+    const scripts = packageJson.scripts
+
+    // When: the benchmark gate command is inspected.
+    const command = scripts["benchmark:gate"]
+
+    // Then: the baseline gate reuses the current JSON benchmark evaluator.
+    expect(command).toBe("corepack pnpm benchmark:evaluate")
   })
 })

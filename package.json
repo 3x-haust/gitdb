@@ -25,6 +25,7 @@
     "benchmark": "corepack pnpm build && node scripts/benchmark.mjs",
     "benchmark:compare": "GITDB_BENCH_OUTPUT=.gitdb/bench-current.json corepack pnpm benchmark:evaluate > /dev/null && node scripts/benchmark-compare.mjs --current .gitdb/bench-current.json --baseline-path docs/BENCHMARKS.md --output site/benchmark.json --markdown site/benchmark.md",
     "benchmark:evaluate": "corepack pnpm build && node scripts/benchmark.mjs --json",
+    "benchmark:gate": "corepack pnpm benchmark:evaluate",
     "benchmark:site": "GITDB_SITE_OUTPUT=site/benchmark.json corepack pnpm benchmark:evaluate > /dev/null",
     "benchmark:github": "corepack pnpm build && node scripts/benchmark.mjs --github",
     "check": "biome check . && tsc --noEmit",

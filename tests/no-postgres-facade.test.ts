@@ -1,4 +1,5 @@
-import { access, readFile } from "node:fs/promises"
+import { access, readdir, readFile, stat } from "node:fs/promises"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import packageJson from "../package.json" with { type: "json" }
 
@@ -17,7 +18,7 @@ const removedRuntimePackages = [
   "prisma",
   "reflect-metadata",
   "rxjs",
-]
+] as const
 
 const removedLockfileTerms = [
   "@nestjs/platform-express",
@@ -29,7 +30,7 @@ const removedLockfileTerms = [
   "pg-server",
   "pg@8",
   "prisma@",
-]
+] as const
 
 const removedPublicTerms = [
   "PostgreSQL",
@@ -41,27 +42,84 @@ const removedPublicTerms = [
   "postgres facade",
   "postgresql://",
   "start:facade",
-]
+] as const
 
-const publicFiles = [
+const publicRoots = [
   "README.md",
-  "docs/ARCHITECTURE.md",
-  "docs/BENCHMARKS.md",
-  "docs/README.ko.md",
-  "site/app.js",
-  "site/benchmark.json",
-  "site/benchmark.md",
-  "site/index.html",
-  "site/assets/runtime-map.svg",
-]
+  "docs",
+  "examples",
+  "package.json",
+  "pnpm-lock.yaml",
+  "scripts",
+  "site",
+  ".github/workflows",
+] as const
+
+const publicTextExtensions = [
+  ".css",
+  ".html",
+  ".js",
+  ".json",
+  ".md",
+  ".mjs",
+  ".svg",
+  ".yaml",
+  ".yml",
+] as const
+
+function isMissingPath(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT"
+}
 
 async function exists(path: string): Promise<boolean> {
   try {
     await access(path)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (isMissingPath(error)) {
+      return false
+    }
+    throw error
   }
+}
+
+function isPublicTextFile(path: string): boolean {
+  return publicTextExtensions.some((extension) => path.endsWith(extension))
+}
+
+async function collectPublicFiles(path: string): Promise<readonly string[]> {
+  if (!(await exists(path))) {
+    return []
+  }
+
+  const metadata = await stat(path)
+  if (metadata.isFile()) {
+    return isPublicTextFile(path) ? [path] : []
+  }
+  if (!metadata.isDirectory()) {
+    return []
+  }
+
+  const entries = await readdir(path, { withFileTypes: true })
+  const files: string[] = []
+  for (const entry of entries) {
+    const child = join(path, entry.name)
+    if (entry.isDirectory()) {
+      files.push(...(await collectPublicFiles(child)))
+      continue
+    }
+    if (entry.isFile() && isPublicTextFile(child)) {
+      files.push(child)
+    }
+  }
+  return files
+}
+
+function findRemovedTerms(file: string, text: string): readonly string[] {
+  const normalizedText = text.toLowerCase()
+  return removedPublicTerms
+    .filter((term) => normalizedText.includes(term.toLowerCase()))
+    .map((term) => `${file} still contains ${term}`)
 }
 
 describe("PostgreSQL facade removal", () => {
@@ -106,17 +164,34 @@ describe("PostgreSQL facade removal", () => {
   })
 
   it("keeps public docs, site evidence, and lockfile free of facade positioning", async () => {
+    const publicFiles = (
+      await Promise.all(publicRoots.map((root) => collectPublicFiles(root)))
+    ).flat()
+
     for (const file of publicFiles) {
       const text = await readFile(file, "utf8")
-      for (const term of removedPublicTerms) {
-        expect(text, `${file} still contains ${term}`).not.toContain(term)
-      }
+      expect(findRemovedTerms(file, text)).toEqual([])
     }
 
     const lockfile = await readFile("pnpm-lock.yaml", "utf8")
     for (const term of removedLockfileTerms) {
       expect(lockfile, `pnpm-lock.yaml still contains ${term}`).not.toContain(term)
     }
+  })
+
+  it("detects removed facade wording in any new public text file", () => {
+    // Given: a future public file can be added outside the historical fixed list.
+    const fixturePath = "site/new-public-page.md"
+    const fixtureText = "This would reintroduce a PostgreSQL facade claim."
+
+    // When: the facade detector scans that public text.
+    const violations = findRemovedTerms(fixturePath, fixtureText)
+
+    // Then: the violation is reported with the file path.
+    expect(violations).toEqual([
+      `${fixturePath} still contains PostgreSQL`,
+      `${fixturePath} still contains facade`,
+    ])
   })
 
   it("exports only the first-party runtime, storage engine, and repository API", async () => {
