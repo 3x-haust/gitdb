@@ -1,5 +1,5 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { readdir, readFile } from "node:fs/promises"
+import { join } from "node:path"
 import { GitDbStorageError } from "../errors.js"
 import type {
   GitDbManifest,
@@ -7,6 +7,7 @@ import type {
   SegmentId,
   VisibleDatabaseSnapshot,
 } from "../types.js"
+import { writeFileAtomically } from "./atomic-write.js"
 import {
   parsePlaintextManifest,
   parsePlaintextMutation,
@@ -28,7 +29,7 @@ type LocalPlaintextStoreOptions = {
 }
 
 export class LocalPlaintextStore implements GitDbStore {
-  readonly capabilities = storeCapabilities({ visibleSnapshots: true })
+  readonly capabilities = storeCapabilities({ atomicLocal: true, visibleSnapshots: true })
   readonly #root: string
 
   constructor(options: LocalPlaintextStoreOptions) {
@@ -101,8 +102,7 @@ export class LocalPlaintextStore implements GitDbStore {
   }
 
   async #writeJson(path: string, value: unknown): Promise<void> {
-    await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, stringifyPlaintext(value), "utf8")
+    await writeFileAtomically(path, stringifyPlaintext(value))
   }
 
   async #readDirectoryNames(): Promise<readonly string[]> {

@@ -140,7 +140,7 @@ async function localStoreCases(roots: string[]): Promise<readonly StoreCase[]> {
   return [
     {
       expectedCapabilities: {
-        atomicLocal: false,
+        atomicLocal: true,
         compaction: false,
         encrypted: false,
         locks: false,
@@ -153,7 +153,7 @@ async function localStoreCases(roots: string[]): Promise<readonly StoreCase[]> {
     },
     {
       expectedCapabilities: {
-        atomicLocal: false,
+        atomicLocal: true,
         compaction: false,
         encrypted: true,
         locks: false,

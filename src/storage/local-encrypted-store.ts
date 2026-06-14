@@ -1,9 +1,10 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
 import { z } from "zod"
 import type { Cipher } from "../crypto/aes-gcm.js"
 import { GitDbStorageError } from "../errors.js"
 import { type GitDbManifest, type PersistedMutation, type SegmentId, segmentId } from "../types.js"
+import { writeFileAtomically } from "./atomic-write.js"
 import {
   commitBatchWithV1Store,
   type GitDbCommitBatch,
@@ -32,7 +33,7 @@ type LocalEncryptedStoreOptions = {
 }
 
 export class LocalEncryptedStore implements GitDbStore {
-  readonly capabilities = storeCapabilities({ encrypted: true })
+  readonly capabilities = storeCapabilities({ atomicLocal: true, encrypted: true })
   readonly #root: string
   readonly #cipher: Cipher
 
@@ -81,9 +82,8 @@ export class LocalEncryptedStore implements GitDbStore {
   }
 
   async #writeEncrypted(path: string, value: unknown): Promise<void> {
-    await mkdir(dirname(path), { recursive: true })
     const plaintext = Buffer.from(JSON.stringify(value), "utf8")
-    await writeFile(path, this.#cipher.seal(plaintext), "utf8")
+    await writeFileAtomically(path, this.#cipher.seal(plaintext))
   }
 
   async #readNullable(path: string): Promise<string | null> {
