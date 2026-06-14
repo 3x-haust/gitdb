@@ -40,12 +40,20 @@ export type PersistedMutation = {
   readonly at: string
 }
 
+export type GitDbManifestVersion = 1 | 2
+
+export type GitDbManifestMetadata = {
+  readonly migratedFrom?: 1
+  readonly storageEngine: "gitdb"
+}
+
 export type GitDbManifest = {
-  readonly version: 1
+  readonly version: GitDbManifestVersion
   readonly sequence: number
   readonly createdAt: string
   readonly updatedAt: string
   readonly logSegments: readonly SegmentId[]
+  readonly metadata?: GitDbManifestMetadata
 }
 
 export function segmentId(value: string): SegmentId {

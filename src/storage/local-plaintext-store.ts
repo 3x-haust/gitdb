@@ -46,8 +46,16 @@ export class LocalPlaintextStore implements GitDbStore {
   }
 
   async readManifest(): Promise<GitDbManifest | null> {
-    const payload = await this.#readNullable(join(this.#root, "manifest.json"))
-    return payload === null ? null : parsePlaintextManifest(payload)
+    const path = join(this.#root, "manifest.json")
+    const payload = await this.#readNullable(path)
+    if (payload === null) {
+      return null
+    }
+    try {
+      return parsePlaintextManifest(payload)
+    } catch (error) {
+      throw manifestReadError(path, error)
+    }
   }
 
   async writeManifest(manifest: GitDbManifest): Promise<void> {
@@ -173,4 +181,9 @@ export class LocalPlaintextStore implements GitDbStore {
       throw error
     }
   }
+}
+
+function manifestReadError(path: string, error: unknown): GitDbStorageError {
+  const detail = error instanceof Error ? error.message : String(error)
+  return new GitDbStorageError(`failed to read manifest at ${path}: ${detail}`)
 }

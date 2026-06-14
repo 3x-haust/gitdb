@@ -197,9 +197,11 @@ export class GitDbEngine {
     const nextManifest = {
       ...this.#manifest,
       logSegments,
+      metadata: nextManifestMetadata(this.#manifest),
       sequence,
       updatedAt,
-    }
+      version: 2 as const,
+    } satisfies GitDbManifest
     const result = await commitBatchThroughStore(this.#store, {
       compareAndSwap: { expectedSequence: this.#manifest.sequence },
       manifest: nextManifest,
@@ -236,6 +238,13 @@ export class GitDbEngine {
         return assertNever(this.#snapshotPolicy)
     }
   }
+}
+
+function nextManifestMetadata(manifest: GitDbManifest) {
+  if (manifest.version === 1) {
+    return { migratedFrom: 1, storageEngine: "gitdb" } as const
+  }
+  return manifest.metadata ?? { storageEngine: "gitdb" }
 }
 
 function assertNever(value: never): never {

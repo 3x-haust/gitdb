@@ -1,6 +1,7 @@
 import { z } from "zod"
 import {
   type GitDbManifest,
+  type GitDbManifestMetadata,
   type PersistedMutation,
   type SegmentId,
   segmentId,
@@ -10,11 +11,17 @@ import {
 } from "../types.js"
 
 const ManifestSchema = z.object({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   sequence: z.number().int().nonnegative(),
   createdAt: z.string(),
   updatedAt: z.string(),
   logSegments: z.array(z.string()),
+  metadata: z
+    .object({
+      migratedFrom: z.literal(1).optional(),
+      storageEngine: z.literal("gitdb"),
+    })
+    .optional(),
 })
 
 const MutationSchema = z.object({
@@ -43,10 +50,15 @@ const VisibleDatabaseSnapshotSchema = z.object({
 
 export function parsePlaintextManifest(payload: string): GitDbManifest {
   const parsed = ManifestSchema.parse(JSON.parse(payload))
-  return {
-    ...parsed,
+  const manifest = {
+    createdAt: parsed.createdAt,
     logSegments: parsed.logSegments.map(segmentId),
+    sequence: parsed.sequence,
+    updatedAt: parsed.updatedAt,
+    version: parsed.version,
   }
+  const metadata = normalizeManifestMetadata(parsed.metadata)
+  return metadata === undefined ? manifest : { ...manifest, metadata }
 }
 
 export function parsePlaintextMutation(payload: string): PersistedMutation {
@@ -78,4 +90,15 @@ export function stringifyPlaintext(value: unknown): string {
 
 export function segmentIdForSequence(sequence: number): SegmentId {
   return segmentId(sequence.toString().padStart(20, "0"))
+}
+
+function normalizeManifestMetadata(
+  metadata: { readonly migratedFrom?: 1 | undefined; readonly storageEngine: "gitdb" } | undefined,
+): GitDbManifestMetadata | undefined {
+  if (metadata === undefined) {
+    return undefined
+  }
+  return metadata.migratedFrom === undefined
+    ? { storageEngine: metadata.storageEngine }
+    : { migratedFrom: metadata.migratedFrom, storageEngine: metadata.storageEngine }
 }

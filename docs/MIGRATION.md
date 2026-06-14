@@ -78,8 +78,9 @@ queue task lands, it must not be treated as remote durability.
 ## Upgrade Behavior
 
 Opening an existing `gitdb/v1/` repository does not rewrite files. GitDB reads
-the current manifest, replays listed mutation segments, and keeps writing the v1
-layout until a later storage-format task documents a new version.
+the current manifest and replays listed mutation segments. The path layout stays
+`gitdb/v1/`; after the next successful committed write, the manifest itself is
+advanced to v2 metadata so future recovery can distinguish upgraded stores.
 
 If a v2 batch is committed through a v1 store, rollback behavior is the same as
 the previous manifest-gated model: unreferenced mutation segments may exist, but
@@ -87,6 +88,12 @@ they are not replayed unless the manifest references them. A stale
 compare-and-swap guard rejects the commit before new mutations are appended.
 
 ## Rollback
+
+Before testing an upgrade, create a filesystem backup of the store directory:
+
+```sh
+cp -R gitdb "gitdb.backup.$(date +%Y%m%d%H%M%S)"
+```
 
 To rollback a failed upgrade attempt, keep or restore the last known-good
 manifest file and remove any unreferenced log files only after confirming they
