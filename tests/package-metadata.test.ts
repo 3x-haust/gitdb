@@ -59,14 +59,14 @@ describe("npm publish metadata", () => {
     expect(workflow).not.toContain("npm publish")
   })
 
-  it("defines a benchmark gate smoke command before the full evaluator lands", () => {
-    // Given: CI must stay runnable before the stricter benchmark gate is implemented.
+  it("defines a dedicated benchmark gate command", () => {
+    // Given: CI must validate benchmark evidence instead of only running a benchmark.
     const scripts = packageJson.scripts
 
     // When: the benchmark gate command is inspected.
     const command = scripts["benchmark:gate"]
 
-    // Then: the baseline gate reuses the current JSON benchmark evaluator.
-    expect(command).toBe("corepack pnpm benchmark:evaluate")
+    // Then: the gate builds first and runs the dedicated validator.
+    expect(command).toBe("corepack pnpm build && node scripts/benchmark-gate.mjs")
   })
 })

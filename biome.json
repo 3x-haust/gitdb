@@ -43,6 +43,7 @@
       "!node_modules",
       "!dist",
       "!coverage",
+      "!evidence",
       "!.gitdb-example-public",
       "!.claude",
       "!.omc",
