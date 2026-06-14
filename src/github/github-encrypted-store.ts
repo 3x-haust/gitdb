@@ -2,7 +2,7 @@ import { Octokit } from "@octokit/rest"
 import { z } from "zod"
 import type { Cipher } from "../crypto/aes-gcm.js"
 import { GitDbStorageError } from "../errors.js"
-import type { GitDbStore } from "../storage/store.js"
+import { type GitDbStore, storeCapabilities } from "../storage/store.js"
 import { type GitDbManifest, type PersistedMutation, type SegmentId, segmentId } from "../types.js"
 import {
   gitHubWriteError,
@@ -36,6 +36,7 @@ type WriteFileInput = {
 const GITHUB_API_VERSION = "2022-11-28"
 
 export class GitHubEncryptedStore implements GitDbStore {
+  readonly capabilities = storeCapabilities({ encrypted: true, remote: true })
   readonly #octokit: Octokit
   readonly #config: GitHubConfig
   readonly #cipher: Cipher

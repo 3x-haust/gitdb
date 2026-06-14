@@ -8,7 +8,7 @@ import {
   segmentIdForSequence,
   stringifyPlaintext,
 } from "../storage/plaintext-codec.js"
-import type { GitDbStore } from "../storage/store.js"
+import { type GitDbStore, storeCapabilities } from "../storage/store.js"
 import type {
   GitDbManifest,
   PersistedMutation,
@@ -33,6 +33,7 @@ type WriteFileInput = {
 const GITHUB_API_VERSION = "2022-11-28"
 
 export class GitHubPlaintextStore implements GitDbStore {
+  readonly capabilities = storeCapabilities({ remote: true, visibleSnapshots: true })
   readonly #octokit: Octokit
   readonly #config: GitHubConfig
 

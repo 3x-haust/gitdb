@@ -15,13 +15,20 @@ import {
   segmentIdForSequence,
   stringifyPlaintext,
 } from "./plaintext-codec.js"
-import type { GitDbStore } from "./store.js"
+import {
+  commitBatchWithV1Store,
+  type GitDbCommitBatch,
+  type GitDbCommitResult,
+  type GitDbStore,
+  storeCapabilities,
+} from "./store.js"
 
 type LocalPlaintextStoreOptions = {
   readonly root: string
 }
 
 export class LocalPlaintextStore implements GitDbStore {
+  readonly capabilities = storeCapabilities({ visibleSnapshots: true })
   readonly #root: string
 
   constructor(options: LocalPlaintextStoreOptions) {
@@ -53,6 +60,10 @@ export class LocalPlaintextStore implements GitDbStore {
       mutations.push(parsePlaintextMutation(payload))
     }
     return mutations
+  }
+
+  async commitBatch(batch: GitDbCommitBatch): Promise<GitDbCommitResult> {
+    return await commitBatchWithV1Store(this, batch)
   }
 
   async readVisibleSnapshot(): Promise<VisibleDatabaseSnapshot | null> {

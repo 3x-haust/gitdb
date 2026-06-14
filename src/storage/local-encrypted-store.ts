@@ -4,7 +4,13 @@ import { z } from "zod"
 import type { Cipher } from "../crypto/aes-gcm.js"
 import { GitDbStorageError } from "../errors.js"
 import { type GitDbManifest, type PersistedMutation, type SegmentId, segmentId } from "../types.js"
-import type { GitDbStore } from "./store.js"
+import {
+  commitBatchWithV1Store,
+  type GitDbCommitBatch,
+  type GitDbCommitResult,
+  type GitDbStore,
+  storeCapabilities,
+} from "./store.js"
 
 const ManifestSchema = z.object({
   version: z.literal(1),
@@ -26,6 +32,7 @@ type LocalEncryptedStoreOptions = {
 }
 
 export class LocalEncryptedStore implements GitDbStore {
+  readonly capabilities = storeCapabilities({ encrypted: true })
   readonly #root: string
   readonly #cipher: Cipher
 
@@ -67,6 +74,10 @@ export class LocalEncryptedStore implements GitDbStore {
       mutations.push(parsed)
     }
     return mutations
+  }
+
+  async commitBatch(batch: GitDbCommitBatch): Promise<GitDbCommitResult> {
+    return await commitBatchWithV1Store(this, batch)
   }
 
   async #writeEncrypted(path: string, value: unknown): Promise<void> {

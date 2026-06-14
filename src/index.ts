@@ -15,5 +15,19 @@ export {
 export { GitDbEngine, type GitDbTransaction } from "./sql/engine.js"
 export { LocalEncryptedStore } from "./storage/local-encrypted-store.js"
 export { LocalPlaintextStore } from "./storage/local-plaintext-store.js"
-export type { GitDbStore } from "./storage/store.js"
+export {
+  asGitDbStoreV2,
+  commitBatchThroughStore,
+  type GitDbCheckpoint,
+  type GitDbCommitBatch,
+  type GitDbCommitResult,
+  type GitDbCompactionInput,
+  type GitDbCompactionResult,
+  type GitDbLock,
+  type GitDbLockInput,
+  type GitDbStore,
+  type GitDbStoreCapabilities,
+  type GitDbStoreV2,
+  type ManifestCompareAndSwap,
+} from "./storage/store.js"
 export type { GitDbManifest, PersistedMutation, SqlResult, SqlRow } from "./types.js"
