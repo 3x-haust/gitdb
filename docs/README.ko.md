@@ -238,7 +238,7 @@ runtime index, log compaction, batched Git sync입니다.
   `insertMany()`나 `saveMany()`를 사용합니다.
 - Local multi-process write는 single-writer, multiple readers, stale lock
   recovery를 지원합니다. Distributed OLTP는 아닙니다.
-- GitHub Contents API mode는 demo와 correctness test용이지 production write throughput용이 아닙니다.
+- GitHub tree commit은 durable audit sync용이지 SELECT hot path나 distributed OLTP가 아닙니다.
 - Public plaintext mode는 private mode가 아닙니다.
 
 지원하지 않는 SQL은 조용히 성공한 척하지 않고 명시적으로 실패해야 합니다.

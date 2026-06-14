@@ -6,13 +6,25 @@ import type { GitDbManifest, PersistedMutation } from "../src/types.js"
 import { segmentId } from "../src/types.js"
 
 const octokit = vi.hoisted(() => ({
+  createCommit: vi.fn(),
   createOrUpdateFileContents: vi.fn(),
+  createTree: vi.fn(),
+  getCommit: vi.fn(),
   getContent: vi.fn(),
+  getRef: vi.fn(),
+  updateRef: vi.fn(),
 }))
 
 vi.mock("@octokit/rest", () => ({
   Octokit: vi.fn(function MockOctokit() {
     return {
+      git: {
+        createCommit: octokit.createCommit,
+        createTree: octokit.createTree,
+        getCommit: octokit.getCommit,
+        getRef: octokit.getRef,
+        updateRef: octokit.updateRef,
+      },
       repos: {
         createOrUpdateFileContents: octokit.createOrUpdateFileContents,
         getContent: octokit.getContent,
@@ -33,8 +45,14 @@ const key = Buffer.alloc(32, 17).toString("base64url")
 
 describe("GitHubEncryptedStore", () => {
   beforeEach(() => {
+    octokit.createCommit.mockReset()
     octokit.createOrUpdateFileContents.mockReset()
+    octokit.createTree.mockReset()
+    octokit.getCommit.mockReset()
     octokit.getContent.mockReset()
+    octokit.getRef.mockReset()
+    octokit.updateRef.mockReset()
+    mockResolvedGitPath()
   })
 
   it("reads encrypted manifest and mutation files from GitHub contents", async () => {
@@ -99,10 +117,8 @@ describe("GitHubEncryptedStore", () => {
   })
 
   it("writes encrypted contents without exposing table names or SQL text", async () => {
-    // Given: GitHub has no existing encrypted segment.
+    // Given: GitHub has a branch that can accept an encrypted tree commit.
     const cipher = createAesGcmCipher(key)
-    octokit.getContent.mockRejectedValue(new FakeGitHubStatusError(404))
-    octokit.createOrUpdateFileContents.mockResolvedValue({ data: {} })
     const store = new GitHubEncryptedStore(config, cipher)
 
     // When: a mutation is appended to GitHub.
@@ -112,13 +128,13 @@ describe("GitHubEncryptedStore", () => {
       sql: "CREATE TABLE people (id STRING)",
     })
 
-    // Then: the GitHub file content is an encrypted sealed string.
-    const request = octokit.createOrUpdateFileContents.mock.calls[0]?.[0]
-    const payload = decodeBase64Content(request?.content)
+    // Then: the GitHub tree entry content is an encrypted sealed string.
+    const entry = treeEntries()[0]
     expect(segment).toBe("00000000000000000001")
-    expect(request?.path).toBe("gitdb/v1/log/00000000000000000001.enc")
-    expect(payload).not.toContain("CREATE TABLE")
-    expect(payload).not.toContain("people")
+    expect(entry?.path).toBe("gitdb/v1/log/00000000000000000001.enc")
+    expect(entry?.content).not.toContain("CREATE TABLE")
+    expect(entry?.content).not.toContain("people")
+    expect(octokit.createOrUpdateFileContents).not.toHaveBeenCalled()
   })
 })
 
@@ -140,9 +156,21 @@ function encodedEncryptedFile(
   }
 }
 
-function decodeBase64Content(content: unknown): string {
-  if (typeof content !== "string") {
-    throw new TypeError("expected GitHub content to be a string")
+function mockResolvedGitPath(): void {
+  octokit.getRef.mockResolvedValue({ data: { object: { sha: "base-commit-sha" } } })
+  octokit.getCommit.mockResolvedValue({ data: { tree: { sha: "base-tree-sha" } } })
+  octokit.createTree.mockResolvedValue({ data: { sha: "new-tree-sha" } })
+  octokit.createCommit.mockResolvedValue({ data: { sha: "new-commit-sha" } })
+  octokit.updateRef.mockResolvedValue({ data: {} })
+}
+
+function treeEntries(): readonly { readonly content: string; readonly path: string }[] {
+  const request = octokit.createTree.mock.calls[0]?.[0]
+  if (request === undefined || !Array.isArray(request.tree)) {
+    throw new TypeError("expected createTree request with tree entries")
   }
-  return Buffer.from(content, "base64").toString("utf8")
+  return request.tree.map((entry: { readonly content: string; readonly path: string }) => ({
+    content: entry.content,
+    path: entry.path,
+  }))
 }

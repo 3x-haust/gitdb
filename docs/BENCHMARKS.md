@@ -42,9 +42,8 @@ is safer but slower because it runs an upsert-style flow:
 2. `INSERT INTO table (...) VALUES (...)`
 3. Both statements inside a transaction
 
-For bulk inserts today, prefer `dataSource.query()` with direct SQL. The roadmap
-adds `repository.insert()` and `repository.saveMany()` so repository code can
-batch rows without paying one transaction per row.
+For bulk inserts, prefer `repository.insertMany()`, `repository.saveMany()`, or
+direct SQL batches so writes share one transaction boundary.
 
 ## Historical GitHub Contents API
 
@@ -69,7 +68,8 @@ testing, not for high-throughput writes.
    Merge old mutation segments into periodic checkpoints.
 
 5. Batch Git sync.
-   Replace repeated Contents API writes with Git object tree commits.
+   GitHub sync uses Git Database tree commits instead of repeated Contents API
+   writes.
 
 6. Add durability modes.
    Keep `fast` as local-durable/background-GitHub and add `strong` for blocking
@@ -77,4 +77,4 @@ testing, not for high-throughput writes.
 
 7. Add benchmark gates.
    Track local 1k/10k row writes, repository bulk vs single-row writes, joins,
-   reopen time, and remote batch sync once tree commits land.
+   reopen time, and remote tree-commit sync.

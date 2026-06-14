@@ -276,8 +276,8 @@ storage versions.
   for repository batch writes.
 - Local multi-process writes are single-writer with stale lock recovery and
   multiple readers. This is not distributed OLTP.
-- GitHub Contents API mode is useful for demos and correctness testing, not
-  production write throughput.
+- GitHub tree commits are for durable audit sync, not the SELECT hot path or
+  distributed OLTP.
 - Public plaintext mode is intentionally not private.
 
 Unsupported SQL should fail explicitly instead of pretending to work.

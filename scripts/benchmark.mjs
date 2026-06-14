@@ -167,7 +167,7 @@ async function benchGitHubPlaintext(rowCount) {
     const reopened = await GitDbEngine.open({ store })
     await assertJoin(reopened, rowCount)
   })
-  return result(`github plaintext contents api (${prefix})`, rowCount, writeMs, joinMs, reopenMs)
+  return result(`github plaintext tree commits (${prefix})`, rowCount, writeMs, joinMs, reopenMs)
 }
 
 async function createTables(target) {

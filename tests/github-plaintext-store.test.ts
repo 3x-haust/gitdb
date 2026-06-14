@@ -3,13 +3,25 @@ import { GitHubPlaintextStore } from "../src/github/github-plaintext-store.js"
 import type { GitHubConfig } from "../src/github/types.js"
 
 const octokit = vi.hoisted(() => ({
+  createCommit: vi.fn(),
   createOrUpdateFileContents: vi.fn(),
+  createTree: vi.fn(),
+  getCommit: vi.fn(),
   getContent: vi.fn(),
+  getRef: vi.fn(),
+  updateRef: vi.fn(),
 }))
 
 vi.mock("@octokit/rest", () => ({
   Octokit: vi.fn(function MockOctokit() {
     return {
+      git: {
+        createCommit: octokit.createCommit,
+        createTree: octokit.createTree,
+        getCommit: octokit.getCommit,
+        getRef: octokit.getRef,
+        updateRef: octokit.updateRef,
+      },
       repos: {
         createOrUpdateFileContents: octokit.createOrUpdateFileContents,
         getContent: octokit.getContent,
@@ -28,8 +40,14 @@ const config = {
 
 describe("GitHubPlaintextStore", () => {
   beforeEach(() => {
+    octokit.createCommit.mockReset()
     octokit.createOrUpdateFileContents.mockReset()
+    octokit.createTree.mockReset()
+    octokit.getCommit.mockReset()
     octokit.getContent.mockReset()
+    octokit.getRef.mockReset()
+    octokit.updateRef.mockReset()
+    mockResolvedGitPath()
   })
 
   it("reads visible snapshot checkpoint metadata", async () => {
@@ -60,9 +78,7 @@ describe("GitHubPlaintextStore", () => {
   })
 
   it("writes visible snapshot checkpoint metadata", async () => {
-    // Given: GitHub has no existing visible snapshot files.
-    octokit.getContent.mockRejectedValue(new FakeGitHubStatusError(404))
-    octokit.createOrUpdateFileContents.mockResolvedValue({ data: {} })
+    // Given: GitHub has a branch that can accept a snapshot tree commit.
     const store = new GitHubPlaintextStore(config)
 
     // When: a checkpointed visible snapshot is written.
@@ -77,14 +93,15 @@ describe("GitHubPlaintextStore", () => {
       ],
     })
 
-    // Then: GitHub receives snapshot metadata after table dashboard files.
-    const writes = octokit.createOrUpdateFileContents.mock.calls.map(([request]) => request)
-    expect(writes.map((request) => request.path)).toEqual([
+    // Then: GitHub receives snapshot metadata with table dashboard files in one tree.
+    const entries = treeEntries()
+    expect(entries.map((entry) => entry.path)).toEqual([
       "gitdb/v1/people/schema.json",
       "gitdb/v1/people/data.json",
       "gitdb/v1/snapshot.json",
     ])
-    expect(decodeContent(writes[2].content)).toEqual({ sequence: 9 })
+    expect(JSON.parse(entries[2]?.content ?? "null")).toEqual({ sequence: 9 })
+    expect(octokit.createOrUpdateFileContents).not.toHaveBeenCalled()
   })
 })
 
@@ -122,9 +139,21 @@ function encodedFile(
   }
 }
 
-function decodeContent(content: unknown): unknown {
-  if (typeof content !== "string") {
-    throw new TypeError("expected GitHub content to be a base64 string")
+function mockResolvedGitPath(): void {
+  octokit.getRef.mockResolvedValue({ data: { object: { sha: "base-commit-sha" } } })
+  octokit.getCommit.mockResolvedValue({ data: { tree: { sha: "base-tree-sha" } } })
+  octokit.createTree.mockResolvedValue({ data: { sha: "new-tree-sha" } })
+  octokit.createCommit.mockResolvedValue({ data: { sha: "new-commit-sha" } })
+  octokit.updateRef.mockResolvedValue({ data: {} })
+}
+
+function treeEntries(): readonly { readonly content: string; readonly path: string }[] {
+  const request = octokit.createTree.mock.calls[0]?.[0]
+  if (request === undefined || !Array.isArray(request.tree)) {
+    throw new TypeError("expected createTree request with tree entries")
   }
-  return JSON.parse(Buffer.from(content, "base64").toString("utf8")) as unknown
+  return request.tree.map((entry: { readonly content: string; readonly path: string }) => ({
+    content: entry.content,
+    path: entry.path,
+  }))
 }

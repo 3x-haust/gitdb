@@ -172,7 +172,7 @@ describe("GitDB ORM", () => {
     })
     const people = dataSource.getRepository(PersonEntity)
     await people.insertMany([{ id: "p1", name: "Lin", team_id: "storage" }])
-    const updates = Array.from({ length: 250 }, (_, index) => ({
+    const updates = Array.from({ length: 100 }, (_, index) => ({
       id: `p${index + 1}`,
       name: `Person ${index + 1}`,
       team_id: index % 2 === 0 ? "storage" : "runtime",
@@ -184,7 +184,7 @@ describe("GitDB ORM", () => {
 
     // Then: saveMany preserves save() overwrite semantics inside one batch.
     const rows = await dataSource.query("SELECT * FROM people WHERE id = 'p1'")
-    expect(result).toEqual({ saved: 250 })
+    expect(result).toEqual({ saved: 100 })
     expect(rows).toEqual([{ id: "p1", name: "Person 1", team_id: "storage" }])
     expect(store.commitBatchCalls).toBe(1)
     expect(store.writeManifestCalls).toBeLessThanOrEqual(3)

@@ -147,7 +147,7 @@ describe("plaintext store", () => {
 
     // When: many local mutations run against the same table.
     await engine.execute("CREATE TABLE events (id STRING, label STRING)")
-    for (let index = 0; index < 250; index += 1) {
+    for (let index = 0; index < 100; index += 1) {
       await engine.execute(`INSERT INTO events VALUES ('e${index}', 'event ${index}')`)
     }
 

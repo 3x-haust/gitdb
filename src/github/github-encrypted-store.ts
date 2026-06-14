@@ -2,7 +2,12 @@ import { Octokit } from "@octokit/rest"
 import { z } from "zod"
 import type { Cipher } from "../crypto/aes-gcm.js"
 import { GitDbStorageError } from "../errors.js"
-import { type GitDbStore, storeCapabilities } from "../storage/store.js"
+import {
+  type GitDbCommitBatch,
+  type GitDbCommitResult,
+  type GitDbStore,
+  storeCapabilities,
+} from "../storage/store.js"
 import {
   type GitDbManifest,
   type GitDbManifestMetadata,
@@ -10,13 +15,9 @@ import {
   type SegmentId,
   segmentId,
 } from "../types.js"
-import {
-  gitHubWriteError,
-  isGitHubConflict,
-  isGitHubNotFound,
-  isGitHubTransient,
-} from "./errors.js"
-import { ensureGitHubRepository } from "./repository.js"
+import { isGitHubNotFound } from "./errors.js"
+import type { GitHubTreeEntry } from "./git-database-client.js"
+import { GitHubTreeCommitWriter } from "./tree-commit-writer.js"
 import { type GitHubConfig, GitHubFileSchema } from "./types.js"
 
 const ManifestSchema = z.object({
@@ -39,19 +40,14 @@ const MutationSchema = z.object({
   at: z.string(),
 })
 
-type WriteFileInput = {
-  readonly path: string
-  readonly message: string
-  readonly plaintext: unknown
-}
-
 const GITHUB_API_VERSION = "2022-11-28"
 
 export class GitHubEncryptedStore implements GitDbStore {
-  readonly capabilities = storeCapabilities({ encrypted: true, remote: true })
+  readonly capabilities = storeCapabilities({ encrypted: true, remote: true, treeCommits: true })
   readonly #octokit: Octokit
   readonly #config: GitHubConfig
   readonly #cipher: Cipher
+  readonly #writer: GitHubTreeCommitWriter
 
   constructor(config: GitHubConfig, cipher: Cipher) {
     this.#octokit = new Octokit({
@@ -64,6 +60,7 @@ export class GitHubEncryptedStore implements GitDbStore {
     })
     this.#config = config
     this.#cipher = cipher
+    this.#writer = new GitHubTreeCommitWriter(config, this.#octokit)
   }
 
   async readManifest(): Promise<GitDbManifest | null> {
@@ -89,21 +86,39 @@ export class GitHubEncryptedStore implements GitDbStore {
   }
 
   async writeManifest(manifest: GitDbManifest): Promise<void> {
-    await this.#writeFile({
+    await this.#commitTree({
+      entries: [this.#encryptedEntry(`${this.#config.prefix}/manifest.enc`, manifest)],
       message: "gitdb sync manifest",
-      path: `${this.#config.prefix}/manifest.enc`,
-      plaintext: manifest,
     })
   }
 
   async appendMutation(mutation: PersistedMutation): Promise<SegmentId> {
     const id = segmentId(mutation.sequence.toString().padStart(20, "0"))
-    await this.#writeFile({
+    await this.#commitTree({
+      entries: [this.#encryptedEntry(`${this.#config.prefix}/log/${id}.enc`, mutation)],
       message: "gitdb sync segment",
-      path: `${this.#config.prefix}/log/${id}.enc`,
-      plaintext: mutation,
     })
     return id
+  }
+
+  async commitBatch(batch: GitDbCommitBatch): Promise<GitDbCommitResult> {
+    const segments = batch.mutations.map((mutation) =>
+      segmentId(mutation.sequence.toString().padStart(20, "0")),
+    )
+    await this.#commitTree({
+      beforeAttempt: () => this.#assertManifestCompareAndSwap(batch.compareAndSwap),
+      entries: [
+        ...batch.mutations.map((mutation) =>
+          this.#encryptedEntry(
+            `${this.#config.prefix}/log/${segmentId(mutation.sequence.toString().padStart(20, "0"))}.enc`,
+            mutation,
+          ),
+        ),
+        this.#encryptedEntry(`${this.#config.prefix}/manifest.enc`, batch.manifest),
+      ],
+      message: `gitdb sync encrypted batch ${batch.manifest.sequence}`,
+    })
+    return { manifest: batch.manifest, segments }
   }
 
   async readMutations(segments: readonly SegmentId[]): Promise<readonly PersistedMutation[]> {
@@ -139,82 +154,36 @@ export class GitHubEncryptedStore implements GitDbStore {
     }
   }
 
-  async #writeFile(input: WriteFileInput): Promise<void> {
-    let repositoryBootstrapped = false
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const existing = await this.#getExistingSha(input.path)
-      const request = this.#writeRequest(input, existing)
-      try {
-        await this.#octokit.repos.createOrUpdateFileContents(request)
-        return
-      } catch (error) {
-        if (isGitHubNotFound(error) && !repositoryBootstrapped) {
-          await ensureGitHubRepository(this.#octokit, this.#config)
-          repositoryBootstrapped = true
-          continue
-        }
-        if (isGitHubConflict(error)) {
-          continue
-        }
-        if (isGitHubTransient(error)) {
-          await sleep(500 * (attempt + 1))
-          continue
-        }
-        throw this.#writeError(input.path, error)
-      }
+  async #commitTree(input: {
+    readonly beforeAttempt?: () => Promise<void>
+    readonly entries: readonly GitHubTreeEntry[]
+    readonly message: string
+  }): Promise<void> {
+    if (input.entries.length === 0) {
+      return
     }
-    throw new GitDbStorageError(
-      `GitHub write conflict did not settle for ${this.#config.owner}/${this.#config.repo}@${this.#config.branch}:${input.path}`,
-    )
+    await this.#writer.commit(input)
   }
 
-  #writeRequest(
-    input: WriteFileInput,
-    existing: string | null,
-  ): Parameters<Octokit["repos"]["createOrUpdateFileContents"]>[0] {
-    const sealed = this.#cipher.seal(Buffer.from(JSON.stringify(input.plaintext), "utf8"))
-    return {
-      branch: this.#config.branch,
-      content: Buffer.from(sealed, "utf8").toString("base64"),
-      message: input.message,
-      owner: this.#config.owner,
-      path: input.path,
-      repo: this.#config.repo,
-      ...(existing === null ? {} : { sha: existing }),
+  async #assertManifestCompareAndSwap(
+    compareAndSwap: GitDbCommitBatch["compareAndSwap"],
+  ): Promise<void> {
+    if (compareAndSwap === undefined) {
+      return
+    }
+    const current = await this.readManifest()
+    const currentSequence = current?.sequence ?? null
+    if (currentSequence !== compareAndSwap.expectedSequence) {
+      throw new GitDbStorageError(
+        `manifest compare-and-swap failed: expected sequence ${compareAndSwap.expectedSequence}, got ${currentSequence}`,
+      )
     }
   }
 
-  #writeError(path: string, error: unknown): unknown {
-    const writeError = gitHubWriteError(this.#config, path, error)
-    return writeError ?? error
+  #encryptedEntry(path: string, value: unknown): GitHubTreeEntry {
+    const sealed = this.#cipher.seal(Buffer.from(JSON.stringify(value), "utf8"))
+    return { content: sealed, path }
   }
-
-  async #getExistingSha(path: string): Promise<string | null> {
-    try {
-      const response = await this.#octokit.repos.getContent({
-        owner: this.#config.owner,
-        repo: this.#config.repo,
-        path,
-        ref: this.#config.branch,
-      })
-      const parsed = GitHubFileSchema.safeParse(response.data)
-      if (!parsed.success) {
-        throw new GitDbStorageError(`GitHub path is not a file: ${path}`)
-      }
-      return parsed.data.sha
-    } catch (error) {
-      if (isGitHubNotFound(error)) {
-        return null
-      }
-      throw error
-    }
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
 }
 
 function manifestReadError(path: string, error: unknown): GitDbStorageError {

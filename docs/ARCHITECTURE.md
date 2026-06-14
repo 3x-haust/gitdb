@@ -127,7 +127,7 @@ The current hot path is local. The next work is storage-engine work:
 - Add page-level visible snapshots instead of whole-table rewrites
 - Add primary and secondary indexes
 - Compact mutation logs
-- Batch Git object writes instead of writing one Contents API object per mutation
+- Sync remote GitHub state with Git Database tree commits instead of per-file Contents API writes
 - Fill in `sync` and `background` remote durability behavior
 
 This keeps GitDB differentiated as a repository-backed runtime instead of a
