@@ -70,6 +70,7 @@ export type GitDbCheckpoint = {
 
 export type GitDbCompactionInput = {
   readonly compactThroughSequence: number
+  readonly obsoleteSegments: readonly SegmentId[]
 }
 
 export type GitDbCompactionResult = {

@@ -1,5 +1,8 @@
-import { SqlExecutionError } from "../errors.js"
-import { commitBatchThroughStore, type GitDbStore } from "../storage/store.js"
+import {
+  commitBatchThroughStore,
+  type GitDbCompactionResult,
+  type GitDbStore,
+} from "../storage/store.js"
 import {
   type GitDbDurabilityMode,
   type GitDbManifest,
@@ -7,6 +10,7 @@ import {
   type SqlResult,
   segmentId,
 } from "../types.js"
+import { compactEngineState } from "./compaction.js"
 import {
   type AlaSqlDatabase,
   createDatabase,
@@ -15,24 +19,18 @@ import {
   restoreSnapshot,
   snapshotFromDatabase,
 } from "./database.js"
+import type { GitDbEngineOptions } from "./engine-options.js"
 import { EqualityIndexRuntime, type EqualityIndexStats } from "./equality-index.js"
 import { nextManifestMetadata } from "./manifest-metadata.js"
 import { commandTag, isMutation, isTransactionControl, normalizeGitDbSql } from "./normalize.js"
 import { toRows } from "./rows.js"
+import { type SnapshotPolicy, shouldPersistVisibleSnapshot } from "./snapshot-policy.js"
 import { EngineTransaction, type GitDbTransaction } from "./transaction.js"
 
 export type { GitDbDurabilityMode } from "../types.js"
+export type { GitDbEngineOptions } from "./engine-options.js"
+export type { SnapshotPolicy } from "./snapshot-policy.js"
 export type { GitDbTransaction } from "./transaction.js"
-
-export type GitDbEngineOptions = {
-  readonly store: GitDbStore
-  readonly snapshotPolicy?: SnapshotPolicy
-  readonly durability?: GitDbDurabilityMode
-}
-
-export type SnapshotPolicy =
-  | { readonly mode: "everyMutation" }
-  | { readonly mode: "interval"; readonly mutations: number }
 
 export class GitDbEngine {
   #db: AlaSqlDatabase
@@ -120,7 +118,7 @@ export class GitDbEngine {
       await this.#persistMany(mutations)
       this.#db = transactionDb
       this.#rebuildIndexes()
-      if (this.#shouldPersistVisibleSnapshot()) {
+      if (shouldPersistVisibleSnapshot(this.#snapshotPolicy, this.#manifest.sequence)) {
         await this.#persistVisibleSnapshotBestEffort()
       }
       return value
@@ -136,7 +134,7 @@ export class GitDbEngine {
         const rowCount = rows.length > 0 ? rows.length : typeof result === "number" ? result : 0
         await this.#persistMany([originalSql])
         this.#rebuildIndexes()
-        if (this.#shouldPersistVisibleSnapshot()) {
+        if (shouldPersistVisibleSnapshot(this.#snapshotPolicy, this.#manifest.sequence)) {
           await this.#persistVisibleSnapshotBestEffort()
         }
         return { command: commandTag(originalSql, rowCount), rowCount, rows }
@@ -157,6 +155,19 @@ export class GitDbEngine {
 
   getIndexStats(): EqualityIndexStats {
     return this.#indexes.stats()
+  }
+
+  async compact(): Promise<GitDbCompactionResult> {
+    return await this.#enqueueMutation(async () => {
+      const result = await compactEngineState({
+        manifest: this.#manifest,
+        snapshot: snapshotFromDatabase(this.#db, this.#manifest.sequence),
+        store: this.#store,
+      })
+      this.#manifest = result.manifest
+      this.#rebuildIndexes()
+      return result
+    })
   }
 
   async #restoreVisibleSnapshot(): Promise<boolean> {
@@ -247,25 +258,7 @@ export class GitDbEngine {
     return await queued
   }
 
-  #shouldPersistVisibleSnapshot(): boolean {
-    switch (this.#snapshotPolicy.mode) {
-      case "everyMutation":
-        return true
-      case "interval":
-        return this.#manifest.sequence % this.#snapshotPolicy.mutations === 0
-      default:
-        return assertNever(this.#snapshotPolicy)
-    }
-  }
-
   #rebuildIndexes(): void {
     this.#indexes.rebuild(snapshotFromDatabase(this.#db, this.#manifest.sequence))
   }
-}
-
-function assertNever(value: never): never {
-  throw new SqlExecutionError(
-    "snapshot policy",
-    `unexpected snapshot policy ${JSON.stringify(value)}`,
-  )
 }

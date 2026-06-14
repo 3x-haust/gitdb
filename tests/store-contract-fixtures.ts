@@ -61,7 +61,7 @@ export async function localStoreCases(roots: string[]): Promise<readonly StoreCa
     {
       expectedCapabilities: {
         atomicLocal: true,
-        compaction: false,
+        compaction: true,
         encrypted: false,
         locks: true,
         remote: false,

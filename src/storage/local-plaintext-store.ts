@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises"
+import { readFile, unlink } from "node:fs/promises"
 import { join } from "node:path"
 import { GitDbStorageError } from "../errors.js"
 import type {
@@ -21,6 +21,8 @@ import {
   type GitDbCheckpoint,
   type GitDbCommitBatch,
   type GitDbCommitResult,
+  type GitDbCompactionInput,
+  type GitDbCompactionResult,
   type GitDbLock,
   type GitDbLockInput,
   type GitDbStore,
@@ -37,6 +39,7 @@ type LocalPlaintextStoreOptions = {
 export class LocalPlaintextStore implements GitDbStore {
   readonly capabilities = storeCapabilities({
     atomicLocal: true,
+    compaction: true,
     locks: true,
     visibleSnapshots: true,
   })
@@ -113,6 +116,24 @@ export class LocalPlaintextStore implements GitDbStore {
     }
   }
 
+  async compact(input: GitDbCompactionInput): Promise<GitDbCompactionResult> {
+    const deletedSegments: SegmentId[] = []
+    for (const segment of input.obsoleteSegments) {
+      if (sequenceForSegment(segment) > input.compactThroughSequence) {
+        continue
+      }
+      const deleted = await this.#deleteSegment(segment)
+      if (deleted) {
+        deletedSegments.push(segment)
+      }
+    }
+    const manifest = await this.readManifest()
+    if (manifest === null) {
+      throw new GitDbStorageError("missing manifest after compaction")
+    }
+    return { deletedSegments, manifest }
+  }
+
   async readVisibleSnapshot(): Promise<VisibleDatabaseSnapshot | null> {
     return await readLocalVisibleSnapshot({
       readNullable: (path) => this.#readNullable(path),
@@ -152,9 +173,25 @@ export class LocalPlaintextStore implements GitDbStore {
       throw error
     }
   }
+
+  async #deleteSegment(segment: SegmentId): Promise<boolean> {
+    try {
+      await unlink(join(this.#root, "log", `${segment}.json`))
+      return true
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+        return false
+      }
+      throw error
+    }
+  }
 }
 
 function manifestReadError(path: string, error: unknown): GitDbStorageError {
   const detail = error instanceof Error ? error.message : String(error)
   return new GitDbStorageError(`failed to read manifest at ${path}: ${detail}`)
+}
+
+function sequenceForSegment(segment: SegmentId): number {
+  return Number.parseInt(segment, 10)
 }

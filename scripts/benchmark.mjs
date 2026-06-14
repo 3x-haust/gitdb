@@ -1,13 +1,21 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
-import { performance } from "node:perf_hooks"
+import { join } from "node:path"
 import { createAesGcmCipher } from "../dist/src/crypto/aes-gcm.js"
 import { GitHubPlaintextStore } from "../dist/src/github/github-plaintext-store.js"
 import { createGitDbDataSource, defineEntity } from "../dist/src/orm/index.js"
 import { GitDbEngine } from "../dist/src/sql/engine.js"
 import { LocalEncryptedStore } from "../dist/src/storage/local-encrypted-store.js"
 import { LocalPlaintextStore } from "../dist/src/storage/local-plaintext-store.js"
+import {
+  formatMarkdown,
+  numberEnv,
+  requiredEnv,
+  result,
+  scenarioKey,
+  time,
+  writeJson,
+} from "./benchmark-utils.mjs"
 
 const Team = defineEntity({
   columns: { id: "STRING", name: "STRING" },
@@ -48,6 +56,14 @@ results.push(
 results.push(
   await benchOrm({
     label: "orm local plaintext",
+    rows,
+    snapshotPolicy: { mode: "interval", mutations: 100 },
+    store: (root) => new LocalPlaintextStore({ root }),
+  }),
+)
+results.push(
+  await benchCompaction({
+    label: "local plaintext compaction",
     rows,
     snapshotPolicy: { mode: "interval", mutations: 100 },
     store: (root) => new LocalPlaintextStore({ root }),
@@ -145,6 +161,37 @@ async function benchOrm(options) {
   }
 }
 
+async function benchCompaction(options) {
+  const root = await mkdtemp(join(tmpdir(), "gitdb-compaction-bench-"))
+  try {
+    const engine = await GitDbEngine.open({
+      snapshotPolicy: options.snapshotPolicy,
+      store: options.store(root),
+    })
+    await createTables(engine)
+    await insertRows(engine, options.rows)
+    const compactMs = await time(async () => {
+      const compacted = await engine.compact()
+      if (compacted.manifest.logSegments.length !== 0) {
+        throw new Error("expected compaction to clear manifest log segments")
+      }
+    })
+    const queryMs = await time(async () => {
+      await assertJoin(engine, options.rows)
+    })
+    const reopenMs = await time(async () => {
+      const reopened = await GitDbEngine.open({
+        snapshotPolicy: options.snapshotPolicy,
+        store: options.store(root),
+      })
+      await assertJoin(reopened, options.rows)
+    })
+    return result(options.label, options.rows, compactMs, queryMs, reopenMs)
+  } finally {
+    await rm(root, { force: true, recursive: true })
+  }
+}
+
 async function benchGitHubPlaintext(rowCount) {
   const owner = requiredEnv("GITDB_GITHUB_OWNER")
   const repo = requiredEnv("GITDB_GITHUB_REPO")
@@ -198,72 +245,4 @@ async function execute(target, sql) {
     return await target.execute(sql)
   }
   return await target.query(sql)
-}
-
-async function time(operation) {
-  const startedAt = performance.now()
-  await operation()
-  return performance.now() - startedAt
-}
-
-function result(label, rowCount, writeMs, joinMs, reopenMs) {
-  return {
-    joinMs,
-    label,
-    reopenMs,
-    rows: rowCount,
-    writesPerSecond: (rowCount / writeMs) * 1000,
-    writeMs,
-  }
-}
-
-function scenarioKey(label) {
-  const normalized = label.toLowerCase()
-  if (normalized.startsWith("orm local plaintext")) return "orm-local-plaintext"
-  if (normalized.startsWith("local plaintext")) return "local-plaintext"
-  if (normalized.startsWith("local encrypted")) return "local-encrypted"
-  if (normalized.startsWith("github plaintext")) return "github-plaintext"
-  return normalized.replaceAll(/\s+/g, "-")
-}
-
-function formatMarkdown(items) {
-  const lines = [
-    "| Scenario | Rows | Write ms | Writes/s | Join ms | Reopen ms |",
-    "| --- | ---: | ---: | ---: | ---: | ---: |",
-  ]
-  for (const item of items) {
-    lines.push(
-      `| ${item.label} | ${item.rows} | ${fixed(item.writeMs)} | ${fixed(item.writesPerSecond)} | ${fixed(item.joinMs)} | ${fixed(item.reopenMs)} |`,
-    )
-  }
-  return `${lines.join("\n")}\n`
-}
-
-async function writeJson(path, value) {
-  await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, "utf8")
-}
-
-function fixed(value) {
-  return value.toFixed(2)
-}
-
-function numberEnv(name, defaultValue) {
-  const value = process.env[name]
-  if (value === undefined || value.trim().length === 0) {
-    return defaultValue
-  }
-  const parsed = Number.parseInt(value, 10)
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    throw new Error(`${name} must be a positive integer`)
-  }
-  return parsed
-}
-
-function requiredEnv(name) {
-  const value = process.env[name]
-  if (value === undefined || value.trim().length === 0) {
-    throw new Error(`${name} is required`)
-  }
-  return value
 }
