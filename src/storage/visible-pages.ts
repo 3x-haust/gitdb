@@ -1,5 +1,6 @@
 import type { VisibleDatabaseSnapshot, VisibleTableSnapshot } from "../types.js"
 import { stringifyPlaintext } from "./plaintext-codec.js"
+import { visibleTableIndexArtifact } from "./visible-indexes.js"
 
 export const DEFAULT_VISIBLE_SNAPSHOT_PAGE_SIZE_BYTES = 4 * 1024 * 1024
 
@@ -45,6 +46,10 @@ export function visibleTableFiles(
         rowCount: table.rows.length,
         version: 1,
       },
+    },
+    {
+      path: `${table.name}/indexes.json`,
+      value: visibleTableIndexArtifact(table),
     },
   ]
 }

@@ -3,7 +3,6 @@ import { commitBatchThroughStore, type GitDbStore } from "../storage/store.js"
 import {
   type GitDbDurabilityMode,
   type GitDbManifest,
-  type GitDbManifestMetadata,
   type PersistedMutation,
   type SqlResult,
   segmentId,
@@ -16,6 +15,8 @@ import {
   restoreSnapshot,
   snapshotFromDatabase,
 } from "./database.js"
+import { EqualityIndexRuntime, type EqualityIndexStats } from "./equality-index.js"
+import { nextManifestMetadata } from "./manifest-metadata.js"
 import { commandTag, isMutation, isTransactionControl, normalizeGitDbSql } from "./normalize.js"
 import { toRows } from "./rows.js"
 import { EngineTransaction, type GitDbTransaction } from "./transaction.js"
@@ -39,6 +40,7 @@ export class GitDbEngine {
   readonly #store: GitDbStore
   readonly #snapshotPolicy: SnapshotPolicy
   #manifest: GitDbManifest
+  readonly #indexes = new EqualityIndexRuntime()
   #mutationQueue = Promise.resolve()
   #lastVisibleSnapshotError: unknown = undefined
 
@@ -79,6 +81,7 @@ export class GitDbEngine {
     if (manifest.sequence === 0) {
       await options.store.writeManifest(manifest)
     }
+    engine.#rebuildIndexes()
     return engine
   }
 
@@ -89,6 +92,14 @@ export class GitDbEngine {
     const normalized = normalizeGitDbSql(sql)
     if (isMutation(sql)) {
       return await this.#executeSingleMutation(normalized, sql)
+    }
+    const indexedRows = this.#indexes.lookup(normalized)
+    if (indexedRows !== null) {
+      return {
+        command: commandTag(sql, indexedRows.length),
+        rowCount: indexedRows.length,
+        rows: indexedRows,
+      }
     }
     const result = execOn(this.#db, normalized, sql)
     const rows = toRows(result)
@@ -108,6 +119,7 @@ export class GitDbEngine {
       }
       await this.#persistMany(mutations)
       this.#db = transactionDb
+      this.#rebuildIndexes()
       if (this.#shouldPersistVisibleSnapshot()) {
         await this.#persistVisibleSnapshotBestEffort()
       }
@@ -123,6 +135,7 @@ export class GitDbEngine {
         const rows = toRows(result)
         const rowCount = rows.length > 0 ? rows.length : typeof result === "number" ? result : 0
         await this.#persistMany([originalSql])
+        this.#rebuildIndexes()
         if (this.#shouldPersistVisibleSnapshot()) {
           await this.#persistVisibleSnapshotBestEffort()
         }
@@ -140,6 +153,10 @@ export class GitDbEngine {
 
   getDurabilityMode(): GitDbDurabilityMode {
     return this.#durability
+  }
+
+  getIndexStats(): EqualityIndexStats {
+    return this.#indexes.stats()
   }
 
   async #restoreVisibleSnapshot(): Promise<boolean> {
@@ -218,6 +235,7 @@ export class GitDbEngine {
     if (!restoredSnapshot) {
       await this.#replay()
     }
+    this.#rebuildIndexes()
   }
 
   async #enqueueMutation<T>(operation: () => Promise<T>): Promise<T> {
@@ -239,13 +257,10 @@ export class GitDbEngine {
         return assertNever(this.#snapshotPolicy)
     }
   }
-}
 
-function nextManifestMetadata(manifest: GitDbManifest): GitDbManifestMetadata {
-  if (manifest.version === 1) {
-    return { migratedFrom: 1, storageEngine: "gitdb" }
+  #rebuildIndexes(): void {
+    this.#indexes.rebuild(snapshotFromDatabase(this.#db, this.#manifest.sequence))
   }
-  return manifest.metadata ?? { storageEngine: "gitdb" }
 }
 
 function assertNever(value: never): never {

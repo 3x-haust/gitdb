@@ -134,6 +134,7 @@ describe("page-level visible snapshots", () => {
       "gitdb/v1/events/pages/000001.json",
       "gitdb/v1/events/pages/000002.json",
       "gitdb/v1/events/pages.json",
+      "gitdb/v1/events/indexes.json",
       "gitdb/v1/snapshot.json",
     ])
     expect(treeContentFor("gitdb/v1/events/pages/000001.json")).toContain("event 1")

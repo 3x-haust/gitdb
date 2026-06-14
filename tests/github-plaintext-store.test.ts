@@ -99,9 +99,10 @@ describe("GitHubPlaintextStore", () => {
       "gitdb/v1/people/schema.json",
       "gitdb/v1/people/pages/000000.json",
       "gitdb/v1/people/pages.json",
+      "gitdb/v1/people/indexes.json",
       "gitdb/v1/snapshot.json",
     ])
-    expect(JSON.parse(entries[3]?.content ?? "null")).toEqual({ sequence: 9 })
+    expect(JSON.parse(entries[4]?.content ?? "null")).toEqual({ sequence: 9 })
     expect(octokit.createOrUpdateFileContents).not.toHaveBeenCalled()
   })
 })

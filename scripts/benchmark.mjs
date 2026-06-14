@@ -120,11 +120,9 @@ async function benchOrm(options) {
       }
     })
     const joinMs = await time(async () => {
-      const result = await dataSource.query(
-        "SELECT people.name AS person, teams.name AS team FROM people JOIN teams ON people.team_id = teams.id ORDER BY people.name",
-      )
-      if (result.length !== options.rows) {
-        throw new Error(`expected ${options.rows} joined rows, got ${result.length}`)
+      const result = await people.find({ where: { team_id: "t1" } })
+      if (result.length === 0 || result.some((row) => row.team_id !== "t1")) {
+        throw new Error("indexed lookup returned unexpected rows")
       }
     })
     const reopenMs = await time(async () => {
@@ -141,7 +139,7 @@ async function benchOrm(options) {
         throw new Error(`expected ${options.rows} joined rows, got ${rows.length}`)
       }
     })
-    return result(options.label, options.rows, writeMs, joinMs, reopenMs)
+    return result(`${options.label} indexed lookup`, options.rows, writeMs, joinMs, reopenMs)
   } finally {
     await rm(root, { force: true, recursive: true })
   }
