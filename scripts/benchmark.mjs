@@ -193,9 +193,9 @@ async function benchCompaction(options) {
 }
 
 async function benchGitHubPlaintext(rowCount) {
+  const token = requiredEnv("GITDB_GITHUB_TOKEN")
   const owner = requiredEnv("GITDB_GITHUB_OWNER")
   const repo = requiredEnv("GITDB_GITHUB_REPO")
-  const token = requiredEnv("GITDB_GITHUB_TOKEN")
   const branch = process.env.GITDB_GITHUB_BRANCH ?? "main"
   const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-")
   const prefix = process.env.GITDB_BENCH_GITHUB_PREFIX ?? `gitdb/bench-${stamp}`

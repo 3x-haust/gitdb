@@ -244,6 +244,7 @@ empty log list second, and deletes obsolete log segments last.
 - [API](docs/API.md)
 - [Benchmarks](docs/BENCHMARKS.md)
 - [Migration](docs/MIGRATION.md)
+- [Release Handoff](docs/RELEASE.md)
 
 ## Current Limitations
 
