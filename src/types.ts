@@ -32,6 +32,8 @@ export type SqlResult = {
   readonly rowCount: number
 }
 
+export type GitDbDurabilityMode = "local" | "sync" | "background"
+
 export type PersistedMutation = {
   readonly sequence: number
   readonly sql: string

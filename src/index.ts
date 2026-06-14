@@ -12,7 +12,12 @@ export {
   type GitDbEntityDefinition,
   GitDbRepository,
 } from "./orm/index.js"
-export { GitDbEngine, type GitDbTransaction } from "./sql/engine.js"
+export {
+  GitDbEngine,
+  type GitDbEngineOptions,
+  type GitDbTransaction,
+  type SnapshotPolicy,
+} from "./sql/engine.js"
 export { LocalEncryptedStore } from "./storage/local-encrypted-store.js"
 export { LocalPlaintextStore } from "./storage/local-plaintext-store.js"
 export {
@@ -30,4 +35,10 @@ export {
   type GitDbStoreV2,
   type ManifestCompareAndSwap,
 } from "./storage/store.js"
-export type { GitDbManifest, PersistedMutation, SqlResult, SqlRow } from "./types.js"
+export type {
+  GitDbDurabilityMode,
+  GitDbManifest,
+  PersistedMutation,
+  SqlResult,
+  SqlRow,
+} from "./types.js"

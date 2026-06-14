@@ -14,8 +14,8 @@ import {
   LocalEncryptedStore,
   LocalPlaintextStore,
 } from "../src/index.js"
-import { segmentId } from "../src/types.js"
 import type { GitDbManifest, PersistedMutation, SegmentId } from "../src/types.js"
+import { segmentId } from "../src/types.js"
 
 const githubConfig = {
   branch: "main",
@@ -137,10 +137,7 @@ export function commitBatch(): GitDbCommitBatch {
   }
 }
 
-export async function acquireLock(
-  store: GitDbStore,
-  input: GitDbLockInput,
-): Promise<GitDbLock> {
+export async function acquireLock(store: GitDbStore, input: GitDbLockInput): Promise<GitDbLock> {
   if (store.acquireLock === undefined) {
     throw new Error("store does not expose acquireLock")
   }

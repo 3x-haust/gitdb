@@ -13,6 +13,7 @@ import type {
   SegmentId,
   VisibleDatabaseSnapshot,
 } from "../src/types.js"
+import { CountingBatchStore } from "./sql-engine-fixtures.js"
 
 describe("GitDbEngine", () => {
   it("executes join and aggregate queries while persisting encrypted GitDB segments", async () => {
@@ -21,6 +22,7 @@ describe("GitDbEngine", () => {
     const key = Buffer.alloc(32, 7).toString("base64url")
     const store = new LocalEncryptedStore({ root, cipher: createAesGcmCipher(key) })
     const engine = await GitDbEngine.open({ store })
+    expect(engine.getDurabilityMode()).toBe("sync")
 
     // When: schema and rows are written, then queried with advanced SQL.
     await engine.execute("CREATE TABLE users (id STRING, name STRING, org_id STRING)")
@@ -95,6 +97,32 @@ describe("GitDbEngine", () => {
       { balance: 30, id: "a3" },
     ])
     expect(logAfterRollback).toHaveLength(logAfterCommit.length)
+  })
+
+  it("persists multi-statement transactions through one store batch commit", async () => {
+    // Given: a counting v2 store and a prepared table.
+    const root = await mkdtemp(join(tmpdir(), "gitdb-engine-batch-"))
+    const store = new CountingBatchStore(new LocalPlaintextStore({ root }))
+    const engine = await GitDbEngine.open({
+      durability: "local",
+      snapshotPolicy: { mode: "interval", mutations: 1000 },
+      store,
+    })
+    await engine.execute("CREATE TABLE events (id INT, label STRING)")
+    store.resetCounts()
+
+    // When: 250 inserts are committed inside one transaction.
+    await engine.transaction(async (transaction) => {
+      for (let id = 0; id < 250; id += 1) {
+        await transaction.execute(`INSERT INTO events VALUES (${id}, 'event-${id}')`)
+      }
+    })
+
+    // Then: the engine uses one store batch boundary and does not rewrite manifest per row.
+    const rows = await engine.execute("SELECT COUNT(*) AS event_count FROM events")
+    expect(rows.rows).toEqual([{ event_count: 250 }])
+    expect(store.commitBatchCalls).toBe(1)
+    expect(store.writeManifestCalls).toBeLessThanOrEqual(3)
   })
 
   it("does not publish orphan segments after a manifest write failure", async () => {

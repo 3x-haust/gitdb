@@ -87,6 +87,9 @@ describe("npm publish metadata", () => {
       "GitDbStoreV2",
       "GitDbCommitBatch",
       "GitDbStoreCapabilities",
+      "GitDbDurabilityMode",
+      "GitDbEngineOptions",
+      "SnapshotPolicy",
       "commitBatchThroughStore",
     ] as const
 

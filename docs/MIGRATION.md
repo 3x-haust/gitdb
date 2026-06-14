@@ -14,6 +14,8 @@ this list as internal unless a future release documents it here.
 - `GitDbDataSource`
 - `GitDbRepository`
 - `GitDbEngine`
+- `GitDbDurabilityMode`
+- `GitDbEngineOptions`
 - `LocalPlaintextStore`
 - `LocalEncryptedStore`
 - `GitHubEncryptedStore`
@@ -21,6 +23,7 @@ this list as internal unless a future release documents it here.
 - `GitDbStoreV2`
 - `GitDbCommitBatch`
 - `GitDbStoreCapabilities`
+- `SnapshotPolicy`
 - `commitBatchThroughStore`
 
 GitDB is ESM-only. The npm root export provides `import` and `types`; it does
@@ -63,6 +66,14 @@ New stores should expose `GitDbStoreCapabilities` conservatively. A capability
 flag must remain `false` until that store actually owns the guarantee. For
 example, local atomic writes, locks, compaction, and GitHub tree commits are not
 claimed by the v2 compatibility adapter.
+
+## Durability Modes
+
+`GitDbDurabilityMode` accepts `local`, `sync`, and `background`. `sync` is the
+default and preserves the current behavior: the configured store commits before
+the transaction returns. `local` is for local-durable transaction paths.
+`background` reserves the local-commit-plus-remote-sync shape; until the remote
+queue task lands, it must not be treated as remote durability.
 
 ## Upgrade Behavior
 

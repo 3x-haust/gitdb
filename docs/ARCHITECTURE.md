@@ -46,6 +46,19 @@ manifest order.
 If persistence fails after a local mutation, the engine restores the previous
 committed manifest state before returning the error.
 
+## Durability Modes
+
+`GitDbEngine.open()` accepts a typed `durability` option:
+
+- `sync`: commit the configured store before returning. This is the default.
+- `local`: use the local-durable transaction path.
+- `background`: commit locally and leave remote sync to a later queued worker.
+
+Today all three modes preserve the same configured-store manifest-gated commit
+boundary. The mode exists so applications can choose their remote durability
+policy as the GitHub tree-commit store lands, without changing the engine API
+again.
+
 ## Transaction Model
 
 GitDB currently provides a single-process write queue. It prevents in-process
@@ -110,7 +123,7 @@ The current hot path is local. The next work is storage-engine work:
 - Add primary and secondary indexes
 - Compact mutation logs
 - Batch Git object writes instead of writing one Contents API object per mutation
-- Add explicit `fast` and `strong` durability modes
+- Fill in `sync` and `background` remote durability behavior
 
 This keeps GitDB differentiated as a repository-backed runtime instead of a
 network adapter over files.

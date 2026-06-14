@@ -1,6 +1,12 @@
 import { SqlExecutionError } from "../errors.js"
-import type { GitDbStore } from "../storage/store.js"
-import type { GitDbManifest, PersistedMutation, SqlResult } from "../types.js"
+import { commitBatchThroughStore, type GitDbStore } from "../storage/store.js"
+import {
+  type GitDbDurabilityMode,
+  type GitDbManifest,
+  type PersistedMutation,
+  type SqlResult,
+  segmentId,
+} from "../types.js"
 import {
   type AlaSqlDatabase,
   createDatabase,
@@ -13,11 +19,13 @@ import { commandTag, isMutation, isTransactionControl, normalizeGitDbSql } from 
 import { toRows } from "./rows.js"
 import { EngineTransaction, type GitDbTransaction } from "./transaction.js"
 
+export type { GitDbDurabilityMode } from "../types.js"
 export type { GitDbTransaction } from "./transaction.js"
 
-type GitDbEngineOptions = {
+export type GitDbEngineOptions = {
   readonly store: GitDbStore
   readonly snapshotPolicy?: SnapshotPolicy
+  readonly durability?: GitDbDurabilityMode
 }
 
 export type SnapshotPolicy =
@@ -26,16 +34,23 @@ export type SnapshotPolicy =
 
 export class GitDbEngine {
   #db: AlaSqlDatabase
+  readonly #durability: GitDbDurabilityMode
   readonly #store: GitDbStore
   readonly #snapshotPolicy: SnapshotPolicy
   #manifest: GitDbManifest
   #mutationQueue = Promise.resolve()
   #lastVisibleSnapshotError: unknown = undefined
 
-  private constructor(store: GitDbStore, manifest: GitDbManifest, snapshotPolicy: SnapshotPolicy) {
+  private constructor(
+    store: GitDbStore,
+    manifest: GitDbManifest,
+    snapshotPolicy: SnapshotPolicy,
+    durability: GitDbDurabilityMode,
+  ) {
     this.#store = store
     this.#manifest = manifest
     this.#snapshotPolicy = snapshotPolicy
+    this.#durability = durability
     this.#db = createDatabase()
   }
 
@@ -54,6 +69,7 @@ export class GitDbEngine {
       options.store,
       manifest,
       options.snapshotPolicy ?? { mode: "everyMutation" },
+      options.durability ?? "sync",
     )
     const restoredSnapshot = await engine.#restoreVisibleSnapshot()
     if (!restoredSnapshot) {
@@ -121,6 +137,10 @@ export class GitDbEngine {
     return this.#lastVisibleSnapshotError
   }
 
+  getDurabilityMode(): GitDbDurabilityMode {
+    return this.#durability
+  }
+
   async #restoreVisibleSnapshot(): Promise<boolean> {
     if (this.#store.readVisibleSnapshot === undefined) {
       return false
@@ -166,12 +186,13 @@ export class GitDbEngine {
     let sequence = this.#manifest.sequence
     const logSegments = [...this.#manifest.logSegments]
     let updatedAt = this.#manifest.updatedAt
+    const mutations: PersistedMutation[] = []
     for (const sql of sqlStatements) {
       sequence += 1
       updatedAt = new Date().toISOString()
       const mutation = { at: updatedAt, sequence, sql } satisfies PersistedMutation
-      const segment = await this.#store.appendMutation(mutation)
-      logSegments.push(segment)
+      mutations.push(mutation)
+      logSegments.push(segmentId(sequence.toString().padStart(20, "0")))
     }
     const nextManifest = {
       ...this.#manifest,
@@ -179,8 +200,12 @@ export class GitDbEngine {
       sequence,
       updatedAt,
     }
-    await this.#store.writeManifest(nextManifest)
-    this.#manifest = nextManifest
+    const result = await commitBatchThroughStore(this.#store, {
+      compareAndSwap: { expectedSequence: this.#manifest.sequence },
+      manifest: nextManifest,
+      mutations,
+    })
+    this.#manifest = result.manifest
   }
 
   async #restoreCommittedState(manifest: GitDbManifest): Promise<void> {
