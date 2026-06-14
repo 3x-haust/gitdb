@@ -49,14 +49,14 @@ describe("plaintext store", () => {
     await first.execute("CREATE TABLE people (id STRING, name STRING)")
     await first.execute("INSERT INTO people VALUES ('p1', 'Lin')")
     const schemaPath = join(root, "gitdb/v1/people/schema.json")
-    const dataPath = join(root, "gitdb/v1/people/data.json")
+    const dataPath = join(root, "gitdb/v1/people/pages/000000.json")
     const visibleSchema = await readFile(schemaPath, "utf8")
     const visibleData = await readFile(dataPath, "utf8")
     await writeFile(dataPath, visibleData.replace('"Lin"', '"Ada"'), "utf8")
     const second = await GitDbEngine.open({ store })
     const result = await second.execute("SELECT name FROM people WHERE id = 'p1'")
 
-    // Then: the visible table file is human-readable and drives the reopened DB state.
+    // Then: the visible table page is human-readable and drives the reopened DB state.
     expect(visibleSchema).toContain('"columns"')
     expect(visibleData).not.toContain('"columns"')
     expect(visibleData).not.toContain('"people"')

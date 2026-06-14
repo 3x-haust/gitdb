@@ -39,6 +39,16 @@ const VisibleTableRowsSchema = z.array(
   z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
 )
 
+const VisibleTablePageIndexSchema = z.object({
+  pages: z.array(z.string().min(1)),
+  rowCount: z.number().int().nonnegative(),
+  version: z.literal(1).optional(),
+})
+
+const VisibleSnapshotCheckpointSchema = z.object({
+  sequence: z.number().int().nonnegative().optional(),
+})
+
 const VisibleTableSnapshotSchema = VisibleTableSchemaSchema.extend({
   rows: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))),
 })
@@ -75,6 +85,17 @@ export function parseVisibleTableSchema(payload: string): VisibleTableSchema {
 
 export function parseVisibleTableRows(payload: string): VisibleTableSnapshot["rows"] {
   return VisibleTableRowsSchema.parse(JSON.parse(payload))
+}
+
+export function parseVisibleTablePageIndex(payload: string): {
+  readonly pages: readonly string[]
+  readonly rowCount: number
+} {
+  return VisibleTablePageIndexSchema.parse(JSON.parse(payload))
+}
+
+export function parseVisibleSnapshotCheckpoint(payload: string): number | undefined {
+  return VisibleSnapshotCheckpointSchema.parse(JSON.parse(payload)).sequence
 }
 
 export function parseVisibleDatabaseSnapshot(payload: string): VisibleDatabaseSnapshot {

@@ -3,8 +3,6 @@ import { GitDbStorageError } from "../errors.js"
 import {
   parsePlaintextManifest,
   parsePlaintextMutation,
-  parseVisibleTableRows,
-  parseVisibleTableSchema,
   segmentIdForSequence,
   stringifyPlaintext,
 } from "../storage/plaintext-codec.js"
@@ -14,6 +12,7 @@ import {
   type GitDbStore,
   storeCapabilities,
 } from "../storage/store.js"
+import { DEFAULT_VISIBLE_SNAPSHOT_PAGE_SIZE_BYTES } from "../storage/visible-pages.js"
 import type {
   GitDbManifest,
   PersistedMutation,
@@ -22,10 +21,18 @@ import type {
 } from "../types.js"
 import { isGitHubNotFound } from "./errors.js"
 import type { GitHubTreeEntry } from "./git-database-client.js"
+import {
+  githubVisibleSnapshotEntries,
+  readGitHubVisibleSnapshot,
+} from "./github-visible-snapshot.js"
 import { GitHubTreeCommitWriter } from "./tree-commit-writer.js"
 import { type GitHubConfig, GitHubDirectoryEntrySchema, GitHubFileSchema } from "./types.js"
 
 const GITHUB_API_VERSION = "2022-11-28"
+
+export type GitHubPlaintextStoreOptions = {
+  readonly visibleSnapshotPageSizeBytes?: number
+}
 
 export class GitHubPlaintextStore implements GitDbStore {
   readonly capabilities = storeCapabilities({
@@ -36,8 +43,9 @@ export class GitHubPlaintextStore implements GitDbStore {
   readonly #octokit: Octokit
   readonly #config: GitHubConfig
   readonly #writer: GitHubTreeCommitWriter
+  readonly #visibleSnapshotPageSizeBytes: number
 
-  constructor(config: GitHubConfig) {
+  constructor(config: GitHubConfig, options: GitHubPlaintextStoreOptions = {}) {
     this.#octokit = new Octokit({
       auth: config.token,
       request: {
@@ -48,6 +56,8 @@ export class GitHubPlaintextStore implements GitDbStore {
     })
     this.#config = config
     this.#writer = new GitHubTreeCommitWriter(config, this.#octokit)
+    this.#visibleSnapshotPageSizeBytes =
+      options.visibleSnapshotPageSizeBytes ?? DEFAULT_VISIBLE_SNAPSHOT_PAGE_SIZE_BYTES
   }
 
   async readManifest(): Promise<GitDbManifest | null> {
@@ -102,48 +112,20 @@ export class GitHubPlaintextStore implements GitDbStore {
   }
 
   async readVisibleSnapshot(): Promise<VisibleDatabaseSnapshot | null> {
-    const checkpoint = await this.#readSnapshotCheckpoint()
-    const tableNames = await this.#readTableNames()
-    const tables = []
-    for (const tableName of tableNames) {
-      const schemaPayload = await this.#readNullable(
-        `${this.#config.prefix}/${tableName}/schema.json`,
-      )
-      const dataPayload = await this.#readNullable(`${this.#config.prefix}/${tableName}/data.json`)
-      if (schemaPayload !== null && dataPayload !== null) {
-        const schema = parseVisibleTableSchema(schemaPayload)
-        tables.push({
-          ...schema,
-          rows: parseVisibleTableRows(dataPayload),
-        })
-      }
-    }
-    if (tables.length === 0) {
-      return null
-    }
-    return checkpoint === undefined ? { tables } : { sequence: checkpoint, tables }
+    return await readGitHubVisibleSnapshot({
+      prefix: this.#config.prefix,
+      readNullable: (path) => this.#readNullable(path),
+      readTableNames: () => this.#readTableNames(),
+    })
   }
 
   async writeVisibleSnapshot(snapshot: VisibleDatabaseSnapshot): Promise<void> {
-    const entries: GitHubTreeEntry[] = []
-    for (const table of snapshot.tables) {
-      entries.push(
-        plaintextEntry(`${this.#config.prefix}/${table.name}/schema.json`, {
-          columns: table.columns,
-          name: table.name,
-        }),
-        plaintextEntry(`${this.#config.prefix}/${table.name}/data.json`, table.rows),
-      )
-    }
-    if (snapshot.sequence !== undefined) {
-      entries.push(
-        plaintextEntry(`${this.#config.prefix}/snapshot.json`, {
-          sequence: snapshot.sequence,
-        }),
-      )
-    }
     await this.#commitTree({
-      entries,
+      entries: githubVisibleSnapshotEntries(
+        this.#config.prefix,
+        snapshot,
+        this.#visibleSnapshotPageSizeBytes,
+      ),
       message: `gitdb sync plaintext snapshot ${snapshot.sequence ?? "latest"}`,
     })
   }
@@ -192,15 +174,6 @@ export class GitHubPlaintextStore implements GitDbStore {
       }
       throw error
     }
-  }
-
-  async #readSnapshotCheckpoint(): Promise<number | undefined> {
-    const payload = await this.#readNullable(`${this.#config.prefix}/snapshot.json`)
-    if (payload === null) {
-      return undefined
-    }
-    const parsed = JSON.parse(payload) as { readonly sequence?: unknown }
-    return typeof parsed.sequence === "number" ? parsed.sequence : undefined
   }
 
   async #commitTree(input: {

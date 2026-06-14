@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises"
+import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { GitDbStorageError } from "../errors.js"
 import type {
@@ -9,11 +9,10 @@ import type {
 } from "../types.js"
 import { writeFileAtomically } from "./atomic-write.js"
 import { acquireLocalStoreLock } from "./local-lock.js"
+import { readLocalVisibleSnapshot, writeLocalVisibleSnapshot } from "./local-visible-snapshot.js"
 import {
   parsePlaintextManifest,
   parsePlaintextMutation,
-  parseVisibleTableRows,
-  parseVisibleTableSchema,
   segmentIdForSequence,
   stringifyPlaintext,
 } from "./plaintext-codec.js"
@@ -28,9 +27,11 @@ import {
   type ManifestCompareAndSwap,
   storeCapabilities,
 } from "./store.js"
+import { DEFAULT_VISIBLE_SNAPSHOT_PAGE_SIZE_BYTES } from "./visible-pages.js"
 
 type LocalPlaintextStoreOptions = {
   readonly root: string
+  readonly visibleSnapshotPageSizeBytes?: number
 }
 
 export class LocalPlaintextStore implements GitDbStore {
@@ -40,9 +41,12 @@ export class LocalPlaintextStore implements GitDbStore {
     visibleSnapshots: true,
   })
   readonly #root: string
+  readonly #visibleSnapshotPageSizeBytes: number
 
   constructor(options: LocalPlaintextStoreOptions) {
     this.#root = join(options.root, "gitdb", "v1")
+    this.#visibleSnapshotPageSizeBytes =
+      options.visibleSnapshotPageSizeBytes ?? DEFAULT_VISIBLE_SNAPSHOT_PAGE_SIZE_BYTES
   }
 
   async readManifest(): Promise<GitDbManifest | null> {
@@ -110,65 +114,32 @@ export class LocalPlaintextStore implements GitDbStore {
   }
 
   async readVisibleSnapshot(): Promise<VisibleDatabaseSnapshot | null> {
-    const checkpoint = await this.#readSnapshotCheckpoint()
-    const tableNames = await this.#readDirectoryNames()
-    const tables = []
-    for (const tableName of tableNames) {
-      const schemaPayload = await this.#readNullable(join(this.#root, tableName, "schema.json"))
-      const dataPayload = await this.#readNullable(join(this.#root, tableName, "data.json"))
-      if (schemaPayload !== null && dataPayload !== null) {
-        const schema = parseVisibleTableSchema(schemaPayload)
-        tables.push({
-          ...schema,
-          rows: parseVisibleTableRows(dataPayload),
-        })
-      }
-    }
-    if (tables.length === 0) {
-      return null
-    }
-    return checkpoint === undefined ? { tables } : { sequence: checkpoint, tables }
+    return await readLocalVisibleSnapshot({
+      readNullable: (path) => this.#readNullable(path),
+      root: this.#root,
+    })
   }
 
   async writeVisibleSnapshot(snapshot: VisibleDatabaseSnapshot): Promise<void> {
-    for (const table of snapshot.tables) {
-      await this.#writeJson(join(this.#root, table.name, "schema.json"), {
-        columns: table.columns,
-        name: table.name,
-      })
-      await this.#writeJson(join(this.#root, table.name, "data.json"), table.rows)
-    }
-    if (snapshot.sequence !== undefined) {
-      await this.#writeJson(join(this.#root, "snapshot.json"), { sequence: snapshot.sequence })
-    }
+    await writeLocalVisibleSnapshot({
+      pageSizeBytes: this.#visibleSnapshotPageSizeBytes,
+      root: this.#root,
+      snapshot,
+      writeJson: (path, value) => this.#writeJson(path, value),
+      writeJsonIfChanged: (path, value) => this.#writeJsonIfChanged(path, value),
+    })
   }
 
   async #writeJson(path: string, value: unknown): Promise<void> {
     await writeFileAtomically(path, stringifyPlaintext(value))
   }
 
-  async #readDirectoryNames(): Promise<readonly string[]> {
-    try {
-      const entries = await readdir(this.#root, { withFileTypes: true })
-      return entries
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => entry.name)
-        .filter((name) => name !== "log")
-    } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-        return []
-      }
-      throw error
+  async #writeJsonIfChanged(path: string, value: unknown): Promise<void> {
+    const next = stringifyPlaintext(value)
+    if ((await this.#readNullable(path)) === next) {
+      return
     }
-  }
-
-  async #readSnapshotCheckpoint(): Promise<number | undefined> {
-    const payload = await this.#readNullable(join(this.#root, "snapshot.json"))
-    if (payload === null) {
-      return undefined
-    }
-    const parsed = JSON.parse(payload) as { readonly sequence?: unknown }
-    return typeof parsed.sequence === "number" ? parsed.sequence : undefined
+    await writeFileAtomically(path, next)
   }
 
   async #readNullable(path: string): Promise<string | null> {
