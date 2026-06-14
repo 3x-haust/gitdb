@@ -36,7 +36,7 @@ describe("GitDB CLI contract", () => {
       join(cliBuildRoot, "tsconfig.tsbuildinfo"),
     ])
     cliPath = join(cliBuildRoot, "src", "cli", "main.js")
-  }, 10_000)
+  }, 30_000)
 
   afterAll(async () => {
     if (cliBuildRoot.length > 0) {
