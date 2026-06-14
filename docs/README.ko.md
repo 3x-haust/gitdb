@@ -30,7 +30,8 @@ storage engine, transaction boundary, replay 가능한 mutation log, snapshot
 - agent memory, demo, content tool, config tool처럼 감사 가능한 기록이 필요한 저빈도 데이터
 
 GitDB는 아직 실험 프로젝트입니다. 높은 처리량의 OLTP, 짧은 지연 시간의 다중
-writer, 성숙한 secondary index가 필요한 워크로드에는 아직 적합하지 않습니다.
+writer, range-heavy analytics, multi-node coordination이 필요한 워크로드에는
+아직 적합하지 않습니다.
 
 ## 현재 표면
 
@@ -40,6 +41,8 @@ writer, 성숙한 secondary index가 필요한 워크로드에는 아직 적합�
 | SQL engine | `CREATE TABLE`, `INSERT`, `DELETE`, `SELECT`, join, grouping, ordering, aggregate |
 | Storage | local encrypted, local plaintext, GitHub encrypted, GitHub plaintext |
 | Durability | manifest-gated mutation log replay와 visible snapshot checkpoint |
+| Index | committed row에서 재빌드되는 equality index |
+| Compaction | local plaintext page snapshot 뒤 log segment 삭제 |
 | Concurrency | local single-writer, multiple readers, stale lock recovery, distributed OLTP 아님 |
 | CLI | `gitdb keygen`, `gitdb query`, `gitdb check` |
 | Example | `examples/local-runtime`의 first-party local runtime 예제 |
@@ -52,12 +55,13 @@ Plaintext mode는 내부 상태와 사람이 읽을 수 있는 snapshot을 함�
 ```text
 gitdb/v1/
   manifest.json
+  snapshot.json
   people/
     schema.json
-    data.json
-  teams/
-    schema.json
-    data.json
+    pages.json
+    pages/
+      000000.json
+    indexes.json
   log/
     00000000000000000001.json
 ```
@@ -107,9 +111,10 @@ await people.save({ id: "p1", name: "Lin", team_id: "storage" })
 const storagePeople = await people.find({ where: { team_id: "storage" } })
 ```
 
-Secondary index는 `defineEntity`의 equality-only metadata로 선언합니다. 지금은
-잘못된 column을 조기에 거절하고 migration/snapshot이 안정적인 의도를 들고
-가게 만드는 단계이며, 실제 runtime index path는 뒤 task에서 붙입니다.
+Secondary index는 `defineEntity`의 equality-only metadata로 선언합니다. 런타임은
+committed row에서 equality index를 재빌드하고, 안전한 `find({ where })`와 단순
+`SELECT * ... WHERE` 조회에 사용합니다. `indexes.json`이 stale이어도 query
+result는 committed row 기준으로 재빌드됩니다.
 
 예제 실행:
 
@@ -220,14 +225,15 @@ GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
 
 | Scenario | Rows | Write ms | Writes/s | Join ms | Reopen ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| local plaintext throttled visible snapshots | 250 | 146.75 | 1703.61 | 4.88 | 77.62 |
-| local encrypted mutation log | 250 | 234.37 | 1066.70 | 1.18 | 78.31 |
-| orm local plaintext | 250 | 5377.34 | 46.49 | 1.30 | 136.29 |
+| local plaintext throttled visible snapshots | 25 | 646.19 | 38.69 | 10.26 | 20.38 |
+| local encrypted mutation log | 25 | 650.07 | 38.46 | 2.06 | 24.26 |
+| orm local plaintext indexed lookup | 25 | 1012.42 | 24.69 | 1.47 | 32.68 |
+| local plaintext compaction | 25 | 96.23 | 259.80 | 2.58 | 11.56 |
 
 해석: raw local execution은 demo와 저빈도 프로젝트 데이터에 충분히 빠릅니다.
-Repository `save()`는 row마다 작은 transaction을 씁니다. bulk write는
-`insertMany()`나 `saveMany()`를 쓰고, 다음 성능 작업은 page-level snapshot,
-runtime index, log compaction, batched Git sync입니다.
+Repository bulk write는 `insertMany()`나 `saveMany()`를 쓰고, query 측정에는
+equality index lookup이 포함됩니다. Compaction은 checkpoint 뒤 old log를 삭제해
+reopen path를 짧게 만듭니다.
 
 자세한 내용은 [BENCHMARKS.md](BENCHMARKS.md)를 참고하세요.
 
@@ -239,6 +245,7 @@ runtime index, log compaction, batched Git sync입니다.
 - Local multi-process write는 single-writer, multiple readers, stale lock
   recovery를 지원합니다. Distributed OLTP는 아닙니다.
 - GitHub tree commit은 durable audit sync용이지 SELECT hot path나 distributed OLTP가 아닙니다.
+- Local encrypted compaction은 encrypted checkpoint restore가 붙기 전까지 비활성화되어 있습니다.
 - Public plaintext mode는 private mode가 아닙니다.
 
 지원하지 않는 SQL은 조용히 성공한 척하지 않고 명시적으로 실패해야 합니다.

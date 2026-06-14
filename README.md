@@ -2,48 +2,67 @@
 
 English | [한국어](docs/README.ko.md) | [Website](https://3x-haust.github.io/gitdb/)
 
-GitDB is a GitHub-backed database runtime for project data. It keeps the hot path
-local, persists mutations through a manifest-gated log, and uses a GitHub
-repository as durable storage plus an audit trail.
+GitDB is a first-party database runtime that uses repository storage as durable
+history. Queries execute locally. Writes commit through a manifest-gated
+mutation log. Plaintext stores expose reviewable page snapshots, while GitHub
+stores sync durable state through Git tree commits.
 
 ```text
 App code
   -> GitDB DataSource / Repository
-  -> Local SQL engine + transaction queue
-  -> Manifest, mutation log, visible snapshots
-  -> GitHub repository for durable history
+  -> Local SQL engine + equality indexes
+  -> Manifest, mutation log, page snapshots, compaction
+  -> GitHub repository for durable history and audit
 ```
 
-GitDB is not a single database file uploaded to a repo. The important parts are
-the storage engine, transaction boundary, replayable log, snapshot model, and the
-first-party API that lets apps use those pieces directly.
+GitDB is not a single JSON file with a SQL-shaped API. Its identity is the
+runtime and storage engine: transaction boundaries, single-writer control,
+replayable logs, checkpointed snapshots, rebuildable indexes, compaction, and
+GitHub audit sync.
 
 ## Why GitDB
 
 Use GitDB when you want:
 
 - A database repository per project, for example `my-app-db`
-- Local query execution without per-query network round-trips
+- Local query execution without per-query network round trips
 - A TypeORM-style `DataSource` and repository API included in the package
-- Public table snapshots that can be inspected from GitHub when plaintext mode is intentional
-- Encrypted manifest and mutation logs for private data
-- Auditable commits for agents, demos, content tools, config tools, and low-frequency app data
+- Human-inspectable plaintext snapshots for public demos and reviewable data
+- Encrypted manifest and mutation logs for private local data
+- Auditable Git commits for agents, demos, content tools, config tools, and
+  low-frequency app data
 
 GitDB is still experimental. Do not use it for high-throughput OLTP, low-latency
-distributed writers, or workloads that require mature secondary indexes today.
+distributed writers, range-heavy analytics, or workloads that require mature
+multi-node coordination.
 
 ## Current Surface
 
 | Area | Current behavior |
 | --- | --- |
-| App API | `createGitDbDataSource`, `defineEntity`, and typed repositories |
-| SQL engine | `CREATE TABLE`, `INSERT`, `DELETE`, `SELECT`, joins, grouping, ordering, and aggregates |
-| Storage | Local encrypted, local plaintext, GitHub encrypted, and GitHub plaintext stores |
-| Durability | Manifest-gated mutation log replay with visible snapshot checkpoints |
-| Concurrency | Local single-writer with multiple readers, stale lock recovery, not distributed OLTP |
-| CLI | `gitdb keygen`, `gitdb query`, and `gitdb check` |
-| Example | First-party local runtime example under `examples/local-runtime` |
-| Package | npm-ready metadata, exports, bin, pack dry-run, and publish dry-run scripts |
+| App API | `createGitDbDataSource`, `defineEntity`, typed repositories |
+| ORM | `save`, `insert`, `insertMany`, `saveMany`, `find`, `findOne`, `delete` |
+| SQL engine | `CREATE TABLE`, `INSERT`, `DELETE`, `SELECT`, joins, grouping, ordering, aggregates |
+| Indexes | Rebuildable primary/equality indexes for simple equality lookup |
+| Storage | Local plaintext, local encrypted, GitHub plaintext, GitHub encrypted |
+| Durability | Manifest-gated mutation log replay with checkpointed visible snapshots |
+| Concurrency | Local single-writer with multiple readers and stale lock recovery |
+| Compaction | Local plaintext log compaction behind page snapshot checkpoints |
+| GitHub sync | Git Database tree, commit, and non-force ref updates |
+| CLI | `gitdb keygen`, `gitdb query`, `gitdb check` |
+| Package | npm exports, bin, pack dry-run, publish dry-run scripts |
+
+## Guarantee Matrix
+
+| Capability | Guarantee | Boundary |
+| --- | --- | --- |
+| Transactions | Mutations are serialized and manifest-gated before becoming committed state. | In-process queue plus store commit boundary |
+| Concurrency | Local stores own a single writer lock with stale recovery; readers can reopen committed state. | Not distributed OLTP |
+| Durability | Reopen uses a checkpoint only when its sequence matches the manifest; otherwise logs replay. | Manifest sequence |
+| Snapshots | Plaintext snapshots are page-level JSON files plus `snapshot.json`. | Optimization, not source of truth |
+| Indexes | Equality indexes rebuild from committed rows and are ignored when stale or missing. | Derived data |
+| Compaction | Checkpoint first, manifest advance second, obsolete log deletion last. | Local plaintext store |
+| GitHub remote | Writes use tree commit batches and non-force ref updates. | Remote audit sync, not SELECT hot path |
 
 ## Repository Layout
 
@@ -52,12 +71,13 @@ Plaintext mode writes internal state plus human-readable snapshots:
 ```text
 gitdb/v1/
   manifest.json
+  snapshot.json
   people/
     schema.json
-    data.json
-  teams/
-    schema.json
-    data.json
+    pages.json
+    pages/
+      000000.json
+    indexes.json
   log/
     00000000000000000001.json
 ```
@@ -71,7 +91,7 @@ gitdb/v1/
 }
 ```
 
-`data.json` contains rows:
+Page files contain rows:
 
 ```json
 [
@@ -91,11 +111,10 @@ gitdb/v1/
 
 ## Quick Start
 
-Install and build:
+Install:
 
 ```bash
-corepack pnpm install
-corepack pnpm build
+npm install @3xhaust/gitdb
 ```
 
 Use the first-party repository API:
@@ -123,42 +142,39 @@ const dataSource = await createGitDbDataSource({
 })
 
 const people = dataSource.getRepository(PersonEntity)
-await people.save({ id: "p1", name: "Lin", team_id: "storage" })
+await people.insertMany([
+  { id: "p1", name: "Lin", team_id: "storage" },
+  { id: "p2", name: "Ada", team_id: "runtime" },
+])
+await people.saveMany([{ id: "p2", name: "Ada Lovelace", team_id: "runtime" }])
+
 const storagePeople = await people.find({ where: { team_id: "storage" } })
 ```
 
-Secondary indexes are declared as equality-only metadata on `defineEntity`.
-They are validated now so migrations and snapshots can carry stable intent; the
-runtime index path lands later in this rebuild.
-
-Run the bundled example:
-
-```bash
-corepack pnpm example
-```
-
-It builds the package, opens a local plaintext store, writes `teams` and
-`people`, runs a join, reopens the store, and prints a JSON summary.
+Secondary indexes are equality-only metadata on `defineEntity`. The runtime uses
+rebuilt equality indexes for simple `find({ where })` and `SELECT * ... WHERE`
+lookups when the query shape is safe; other SQL falls back to the local SQL
+engine.
 
 ## CLI
 
 Generate an encryption key:
 
 ```bash
-node dist/src/cli/main.js keygen
+gitdb keygen
 ```
 
 Check the configured store:
 
 ```bash
-GITDB_ENCRYPTION=off GITDB_ROOT=.gitdb node dist/src/cli/main.js check
+GITDB_ENCRYPTION=off GITDB_ROOT=.gitdb gitdb check
 ```
 
 Execute one SQL statement:
 
 ```bash
 GITDB_ENCRYPTION=off GITDB_ROOT=.gitdb \
-  node dist/src/cli/main.js query "CREATE TABLE people (id STRING, name STRING)"
+  gitdb query "CREATE TABLE people (id STRING, name STRING)"
 ```
 
 ## Environment Model
@@ -192,33 +208,13 @@ Leave `GITDB_GITHUB_TOKEN` blank for local-only development. Use
 `GITDB_ENCRYPTION=off` only for intentional public demos where table names,
 columns, and rows should be visible.
 
-## Architecture
+## Operations
 
-GitDB is split into four layers:
+Run the bundled example:
 
-1. First-party API
-   - Provides `DataSource`, `Repository`, `save`, `find`, `findOne`, `delete`,
-     raw `query`, and explicit transaction access.
-   - Keeps new apps directly on GitDB's runtime surface.
-
-2. SQL engine
-   - Owns schema, mutation execution, query execution, joins, grouping, ordering,
-     and result rows.
-   - Serializes local mutations before persistence.
-
-3. Storage providers
-   - Local encrypted store for development and private local data.
-   - Local plaintext store for visible snapshots.
-   - GitHub encrypted/plaintext stores for remote durability.
-
-4. Audit and recovery model
-   - Manifest state records the committed sequence.
-   - Mutation logs are replayable on open.
-   - Visible snapshots accelerate plaintext reopen paths.
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for more detail.
-
-## Benchmarks
+```bash
+corepack pnpm example
+```
 
 Run local benchmarks:
 
@@ -226,61 +222,38 @@ Run local benchmarks:
 corepack pnpm benchmark
 ```
 
-Refresh website benchmark evidence:
-
-```bash
-GITDB_BENCH_ROWS=250 corepack pnpm benchmark:site
-```
-
-Compare the current runtime with the previous documented local run:
+Compare current benchmark evidence with the previous documented run:
 
 ```bash
 GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
 ```
 
-Latest measured run:
+Compact committed logs on a local plaintext engine:
 
-| Scenario | Rows | Write ms | Writes/s | Join ms | Reopen ms |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| local plaintext throttled visible snapshots | 250 | 146.75 | 1703.61 | 4.88 | 77.62 |
-| local encrypted mutation log | 250 | 234.37 | 1066.70 | 1.18 | 78.31 |
-| orm local plaintext | 250 | 5377.34 | 46.49 | 1.30 | 136.29 |
+```ts
+const engine = await GitDbEngine.open({ store: new LocalPlaintextStore({ root: ".gitdb" }) })
+await engine.compact()
+```
 
-Interpretation: raw local execution is already usable for examples, demos, and
-low-frequency project data. Repository `save()` still writes one row at a time;
-new bulk paths should use `insertMany()` or `saveMany()`. The next performance
-work is storage-shaped: add page-level snapshots, add runtime indexes, compact
-logs, and sync Git commits in batches.
+Compaction writes a matching page snapshot first, advances the manifest to an
+empty log list second, and deletes obsolete log segments last.
 
-See [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+## Documentation
 
-## Security Model
-
-Encrypted mode protects manifest and mutation log contents with AES-256-GCM.
-Keys are never stored in the repository.
-
-Public repositories can still reveal metadata:
-
-- Commit time
-- File count
-- Approximate file size
-- Write frequency
-
-Mitigations include batching, padding, compaction, and opaque paths in future
-storage versions.
+- [Architecture](docs/ARCHITECTURE.md)
+- [API](docs/API.md)
+- [Benchmarks](docs/BENCHMARKS.md)
+- [Migration](docs/MIGRATION.md)
 
 ## Current Limitations
 
 - SQL support is intentionally limited to the subset GitDB currently executes.
-- Single-row `save()` is not the bulk path; use `insertMany()` or `saveMany()`
-  for repository batch writes.
-- Local multi-process writes are single-writer with stale lock recovery and
-  multiple readers. This is not distributed OLTP.
-- GitHub tree commits are for durable audit sync, not the SELECT hot path or
+- Local writes are single-writer with stale lock recovery. This is not
   distributed OLTP.
-- Public plaintext mode is intentionally not private.
-
-Unsupported SQL should fail explicitly instead of pretending to work.
+- GitHub tree commits are for durable audit sync, not the SELECT hot path.
+- Local encrypted compaction is not enabled until encrypted checkpoint restore
+  lands.
+- Public plaintext mode is not private mode.
 
 ## Commands
 

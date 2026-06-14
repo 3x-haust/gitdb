@@ -1,134 +1,119 @@
 # GitDB Architecture
 
-GitDB is a first-party database runtime that uses a GitHub repository as durable
-storage and audit history. Applications use the GitDB API directly; query
-execution and write ordering stay local.
+GitDB is a first-party database runtime over repository storage. Applications
+use GitDB's own API; query execution stays local; repository storage provides
+durable history and audit.
 
-## Layers
+## Runtime Layers
 
-### First-Party API
+1. **First-party API**
+   - `createGitDbDataSource`
+   - `defineEntity`
+   - `GitDbRepository`
+   - `insert`, `insertMany`, `saveMany`, `find`, `findOne`, `delete`
 
-`createGitDbDataSource` opens a runtime over a selected store. `defineEntity`
-declares table metadata, including equality-only secondary index metadata, and
-`GitDbRepository` provides `save`, `insert`, `insertMany`, `saveMany`, `find`,
-`findOne`, and `delete`.
+2. **SQL engine**
+   - Local SQL execution with joins, grouping, ordering, and aggregates
+   - Serialized mutation queue
+   - Isolated transaction copies
+   - Rebuildable equality indexes
 
-The API intentionally mirrors familiar `DataSource` and repository shapes while
-keeping callers close to GitDB's own transaction and storage model.
+3. **Storage engine contract**
+   - Manifest read/write
+   - Mutation append/replay
+   - Additive batch commit boundary
+   - Optional lock, snapshot, compaction, and GitHub tree-commit capabilities
 
-### SQL Engine
+4. **Repository storage**
+   - Local plaintext for public, inspectable page snapshots
+   - Local encrypted for opaque manifest and log files
+   - GitHub plaintext/encrypted for remote durable history
 
-`GitDbEngine` owns local execution. It handles schema mutations, row mutations,
-queries, joins, grouping, ordering, aggregate results, transaction execution, and
-manifest updates.
+## Guarantee Matrix
 
-Single-statement mutations are serialized through an internal queue. Explicit
-multi-statement work uses `engine.transaction()`, runs on an isolated database
-copy, and persists only after the callback succeeds.
+| Area | What GitDB guarantees | What it does not claim |
+| --- | --- | --- |
+| Transactions | Successful mutations advance one manifest sequence boundary. Failed mutations restore the previous committed state. | Cross-process distributed transactions |
+| Concurrency | Local stores use a single-writer lock with timeout and stale recovery. Readers reopen committed state. | Multi-host OLTP write coordination |
+| Durability | Manifest-listed mutation logs replay on open. Matching visible snapshots can replace replay. | Trusting uncheckpointed snapshot files |
+| Snapshots | Plaintext snapshots are page-level JSON files with `snapshot.json` as the checkpoint. | Treating snapshots as the source of truth |
+| Indexes | Equality indexes rebuild from committed rows and accelerate safe equality lookups. | Full SQL optimizer or range indexes |
+| Compaction | Local plaintext compaction writes checkpoint first, manifest second, deletes old logs last. | Encrypted checkpoint compaction |
+| GitHub sync | Remote writes use tree creation, commit creation, and non-force ref update. | SELECT over GitHub or live remote lock service |
 
-### Storage Providers
+## Commit Boundary
 
-GitDB stores committed state through the `GitDbStore` interface:
+The manifest is the committed boundary. A mutation becomes durable only when the
+manifest references its segment. Unreferenced segments may exist after a crash,
+but they are not replayed.
 
-- `LocalEncryptedStore`
-- `LocalPlaintextStore`
-- `GitHubEncryptedStore`
-- `GitHubPlaintextStore`
+For batch commits, GitDB writes mutation segments first and advances the
+manifest last. Stores with native batch support can commit the manifest and log
+files together. GitHub stores use the Git Database API to write a tree, create a
+commit, and update the branch ref with `force: false`.
 
-Stores persist the manifest and mutation log. Plaintext stores can also write
-visible table snapshots for inspection and faster reopen paths.
+## Recovery
 
-### Recovery Boundary
+On open:
 
-The manifest sequence is the committed boundary. On open, GitDB restores a
-matching visible snapshot when one exists; otherwise it replays log segments in
-manifest order.
+1. Read the manifest.
+2. Read a visible snapshot only if the store supports it.
+3. Use the snapshot only when its checkpoint sequence equals the manifest
+   sequence.
+4. Otherwise replay manifest-listed mutation segments in order.
+5. Rebuild equality indexes from the recovered rows.
 
-If persistence fails after a local mutation, the engine restores the previous
-committed manifest state before returning the error.
+This is why stale page files, stale `indexes.json`, and orphan mutation files do
+not corrupt query results.
 
-## Durability Modes
+## Snapshots And Indexes
 
-`GitDbEngine.open()` accepts a typed `durability` option:
+Plaintext snapshots are designed for review and faster reopen:
 
-- `sync`: commit the configured store before returning. This is the default.
-- `local`: use the local-durable transaction path.
-- `background`: commit locally and leave remote sync to a later queued worker.
-
-Today all three modes preserve the same configured-store manifest-gated commit
-boundary. The mode exists so applications can choose their remote durability
-policy as the GitHub tree-commit store lands, without changing the engine API
-again.
-
-## Transaction Model
-
-GitDB provides an in-process write queue and local writer locks. The queue
-prevents in-process write interleaving; local stores also create a `writer.lock`
-file with owner pid, hostname, creation time, and heartbeat timestamp.
-
-The supported local concurrency tier is single-writer with multiple readers.
-Read-only `SELECT` does not take the writer lock. A second writer receives a
-typed lock timeout, and a stale lock older than its ttl can be recovered. This is
-not distributed OLTP: multi-host writers still need stronger remote locking or
-compare-and-swap semantics before GitDB can be treated as a high-concurrency
-database.
-
-## Snapshot Policy
-
-Visible snapshots can be written on every mutation or at an interval:
-
-```ts
-await GitDbEngine.open({
-  snapshotPolicy: { mode: "interval", mutations: 100 },
-  store,
-})
+```text
+gitdb/v1/
+  snapshot.json
+  people/
+    schema.json
+    pages.json
+    pages/
+      000000.json
+    indexes.json
 ```
 
-Interval snapshots reduce write amplification in plaintext mode. The mutation
-log remains the source of truth between checkpoints.
+`indexes.json` is derived data. It is useful for inspection and future tooling,
+but the runtime does not trust it over committed rows.
 
-## App Runtime Example
+## Compaction
 
-```ts
-const Person = defineEntity({
-  tableName: "people",
-  primaryKey: "id",
-  columns: { id: "STRING", name: "STRING", team_id: "STRING" },
-})
+`GitDbEngine.compact()` currently targets local plaintext stores:
 
-const dataSource = await createGitDbDataSource({
-  entities: [Person],
-  store: new LocalPlaintextStore({ root: ".gitdb" }),
-  synchronize: true,
-})
+1. Write a visible page snapshot at the current manifest sequence.
+2. Advance the manifest to an empty `logSegments` list.
+3. Delete obsolete mutation segment files.
 
-await dataSource.getRepository(Person).save({
-  id: "p1",
-  name: "Lin",
-  team_id: "storage",
-})
+Crash behavior:
+
+- Before checkpoint: old manifest and old logs remain usable.
+- After checkpoint before manifest: old manifest can still reopen safely.
+- After manifest before deletion: new manifest reopens from the checkpoint while
+  old logs are harmless.
+
+## Concurrency Tier
+
+GitDB's supported local tier is single-writer, multiple-reader. The local lock
+prevents two local writers from committing at the same time. GitHub remote
+updates use optimistic non-force ref updates and retry on conflict. This is
+bounded concurrency control, not distributed OLTP.
+
+## GitHub Remote Path
+
+GitHub is remote durable storage and audit history:
+
+```text
+read ref -> read base commit -> create tree -> create commit -> update ref
 ```
 
-## Deployment Shape
-
-GitDB is packaged as a library and CLI. A production application should open a
-store inside its own process, keep `GITDB_KEY` in that process environment when
-encrypted mode is enabled, and choose whether remote GitHub sync is local-only,
-background, or blocking for the workflow.
-
-The Dockerfile builds the package and defaults to `gitdb check`, which verifies
-that the configured store can be opened.
-
-## Performance Direction
-
-The current hot path is local. The next work is storage-engine work:
-
-- Batch repository writes into one transaction
-- Add page-level visible snapshots instead of whole-table rewrites
-- Add primary and secondary indexes
-- Compact mutation logs
-- Sync remote GitHub state with Git Database tree commits instead of per-file Contents API writes
-- Fill in `sync` and `background` remote durability behavior
-
-This keeps GitDB differentiated as a repository-backed runtime instead of a
-network adapter over files.
+The branch update is non-force by default. A conflict triggers a fresh read and
+retry. Query execution still happens in the local runtime; GitHub is not the
+SELECT hot path.
