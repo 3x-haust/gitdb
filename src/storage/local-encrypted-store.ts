@@ -5,11 +5,16 @@ import type { Cipher } from "../crypto/aes-gcm.js"
 import { GitDbStorageError } from "../errors.js"
 import { type GitDbManifest, type PersistedMutation, type SegmentId, segmentId } from "../types.js"
 import { writeFileAtomically } from "./atomic-write.js"
+import { acquireLocalStoreLock } from "./local-lock.js"
 import {
   commitBatchWithV1Store,
+  type GitDbCheckpoint,
   type GitDbCommitBatch,
   type GitDbCommitResult,
+  type GitDbLock,
+  type GitDbLockInput,
   type GitDbStore,
+  type ManifestCompareAndSwap,
   storeCapabilities,
 } from "./store.js"
 
@@ -33,7 +38,7 @@ type LocalEncryptedStoreOptions = {
 }
 
 export class LocalEncryptedStore implements GitDbStore {
-  readonly capabilities = storeCapabilities({ atomicLocal: true, encrypted: true })
+  readonly capabilities = storeCapabilities({ atomicLocal: true, encrypted: true, locks: true })
   readonly #root: string
   readonly #cipher: Cipher
 
@@ -78,7 +83,31 @@ export class LocalEncryptedStore implements GitDbStore {
   }
 
   async commitBatch(batch: GitDbCommitBatch): Promise<GitDbCommitResult> {
-    return await commitBatchWithV1Store(this, batch)
+    const lock = await this.acquireLock({ timeoutMs: 0 })
+    try {
+      return await commitBatchWithV1Store(this, batch)
+    } finally {
+      await lock.release()
+    }
+  }
+
+  async compareAndSwapManifest(input: ManifestCompareAndSwap): Promise<boolean> {
+    const current = await this.readManifest()
+    if ((current?.sequence ?? null) !== input.expectedSequence) {
+      return false
+    }
+    await this.writeManifest(input.manifest)
+    return true
+  }
+
+  async acquireLock(input?: GitDbLockInput): Promise<GitDbLock> {
+    return await acquireLocalStoreLock(join(this.#root, "writer.lock"), input)
+  }
+
+  async writeCheckpoint(checkpoint: GitDbCheckpoint): Promise<void> {
+    await this.#writeEncrypted(join(this.#root, "checkpoint.enc"), {
+      sequence: checkpoint.sequence,
+    })
   }
 
   async #writeEncrypted(path: string, value: unknown): Promise<void> {

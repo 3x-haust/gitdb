@@ -8,6 +8,7 @@ import type {
   VisibleDatabaseSnapshot,
 } from "../types.js"
 import { writeFileAtomically } from "./atomic-write.js"
+import { acquireLocalStoreLock } from "./local-lock.js"
 import {
   parsePlaintextManifest,
   parsePlaintextMutation,
@@ -18,9 +19,13 @@ import {
 } from "./plaintext-codec.js"
 import {
   commitBatchWithV1Store,
+  type GitDbCheckpoint,
   type GitDbCommitBatch,
   type GitDbCommitResult,
+  type GitDbLock,
+  type GitDbLockInput,
   type GitDbStore,
+  type ManifestCompareAndSwap,
   storeCapabilities,
 } from "./store.js"
 
@@ -29,7 +34,11 @@ type LocalPlaintextStoreOptions = {
 }
 
 export class LocalPlaintextStore implements GitDbStore {
-  readonly capabilities = storeCapabilities({ atomicLocal: true, visibleSnapshots: true })
+  readonly capabilities = storeCapabilities({
+    atomicLocal: true,
+    locks: true,
+    visibleSnapshots: true,
+  })
   readonly #root: string
 
   constructor(options: LocalPlaintextStoreOptions) {
@@ -64,7 +73,32 @@ export class LocalPlaintextStore implements GitDbStore {
   }
 
   async commitBatch(batch: GitDbCommitBatch): Promise<GitDbCommitResult> {
-    return await commitBatchWithV1Store(this, batch)
+    const lock = await this.acquireLock({ timeoutMs: 0 })
+    try {
+      return await commitBatchWithV1Store(this, batch)
+    } finally {
+      await lock.release()
+    }
+  }
+
+  async compareAndSwapManifest(input: ManifestCompareAndSwap): Promise<boolean> {
+    const current = await this.readManifest()
+    if ((current?.sequence ?? null) !== input.expectedSequence) {
+      return false
+    }
+    await this.writeManifest(input.manifest)
+    return true
+  }
+
+  async acquireLock(input?: GitDbLockInput): Promise<GitDbLock> {
+    return await acquireLocalStoreLock(join(this.#root, "writer.lock"), input)
+  }
+
+  async writeCheckpoint(checkpoint: GitDbCheckpoint): Promise<void> {
+    await this.#writeJson(join(this.#root, "checkpoint.json"), { sequence: checkpoint.sequence })
+    if (checkpoint.snapshot !== undefined) {
+      await this.writeVisibleSnapshot({ ...checkpoint.snapshot, sequence: checkpoint.sequence })
+    }
   }
 
   async readVisibleSnapshot(): Promise<VisibleDatabaseSnapshot | null> {
