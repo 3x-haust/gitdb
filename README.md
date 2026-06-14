@@ -110,6 +110,7 @@ type Person = {
 
 const PersonEntity = defineEntity<Person>({
   columns: { id: "STRING", name: "STRING", team_id: "STRING" },
+  indexes: [{ columns: ["team_id"], name: "people_team_id_idx" }],
   primaryKey: "id",
   tableName: "people",
 })
@@ -124,6 +125,10 @@ const people = dataSource.getRepository(PersonEntity)
 await people.save({ id: "p1", name: "Lin", team_id: "storage" })
 const storagePeople = await people.find({ where: { team_id: "storage" } })
 ```
+
+Secondary indexes are declared as equality-only metadata on `defineEntity`.
+They are validated now so migrations and snapshots can carry stable intent; the
+runtime index path lands later in this rebuild.
 
 Run the bundled example:
 

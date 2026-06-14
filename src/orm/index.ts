@@ -9,14 +9,24 @@ const GitDbColumnTypes = ["STRING", "INT", "FLOAT", "BOOL"] as const
 
 export type GitDbColumnType = (typeof GitDbColumnTypes)[number]
 
+export type GitDbEntityIndexDefinition<ColumnName extends string = string> = {
+  readonly columns: readonly ColumnName[]
+  readonly name: string
+}
+
 export type GitDbEntityDefinition = {
   readonly columns: Readonly<Record<string, GitDbColumnType>>
+  readonly indexes?: readonly GitDbEntityIndexDefinition[]
   readonly primaryKey: string
   readonly tableName: string
 }
 
-export type EntityDefinition<Row extends object> = GitDbEntityDefinition & {
+export type EntityDefinition<Row extends object> = Omit<
+  GitDbEntityDefinition,
+  "columns" | "indexes" | "primaryKey"
+> & {
   readonly columns: { readonly [Key in Extract<keyof Row, string>]: GitDbColumnType }
+  readonly indexes?: readonly GitDbEntityIndexDefinition<Extract<keyof Row, string>>[]
   readonly primaryKey: Extract<keyof Row, string>
 }
 
@@ -39,15 +49,41 @@ export type GitDbSaveManyResult = {
   readonly saved: number
 }
 
+const SqlIdentifierSchema = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+
 const EntityDefinitionSchema = z
   .object({
     columns: z.record(z.string().min(1), z.enum(GitDbColumnTypes)),
+    indexes: z
+      .array(
+        z.object({
+          columns: z.array(z.string().min(1)).min(1),
+          name: SqlIdentifierSchema,
+        }),
+      )
+      .optional(),
     primaryKey: z.string().min(1),
-    tableName: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/),
+    tableName: SqlIdentifierSchema,
   })
-  .refine((definition) => definition.primaryKey in definition.columns, {
-    message: "primaryKey must exist in columns",
-    path: ["primaryKey"],
+  .superRefine((definition, context) => {
+    if (!(definition.primaryKey in definition.columns)) {
+      context.addIssue({
+        code: "custom",
+        message: "primaryKey must exist in columns",
+        path: ["primaryKey"],
+      })
+    }
+    definition.indexes?.forEach((index, indexOffset) => {
+      index.columns.forEach((column, columnOffset) => {
+        if (!(column in definition.columns)) {
+          context.addIssue({
+            code: "custom",
+            message: `indexed column ${column} does not exist`,
+            path: ["indexes", indexOffset, "columns", columnOffset],
+          })
+        }
+      })
+    })
   })
 
 export function defineEntity<Row extends object>(

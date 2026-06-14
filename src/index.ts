@@ -10,6 +10,7 @@ export {
   GitDbDataSource,
   type GitDbDataSourceOptions,
   type GitDbEntityDefinition,
+  type GitDbEntityIndexDefinition,
   type GitDbInsertResult,
   GitDbRepository,
   type GitDbSaveManyResult,

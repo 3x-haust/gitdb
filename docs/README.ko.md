@@ -90,6 +90,7 @@ type Person = {
 
 const PersonEntity = defineEntity<Person>({
   columns: { id: "STRING", name: "STRING", team_id: "STRING" },
+  indexes: [{ columns: ["team_id"], name: "people_team_id_idx" }],
   primaryKey: "id",
   tableName: "people",
 })
@@ -104,6 +105,10 @@ const people = dataSource.getRepository(PersonEntity)
 await people.save({ id: "p1", name: "Lin", team_id: "storage" })
 const storagePeople = await people.find({ where: { team_id: "storage" } })
 ```
+
+Secondary index는 `defineEntity`의 equality-only metadata로 선언합니다. 지금은
+잘못된 column을 조기에 거절하고 migration/snapshot이 안정적인 의도를 들고
+가게 만드는 단계이며, 실제 runtime index path는 뒤 task에서 붙입니다.
 
 예제 실행:
 

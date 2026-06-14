@@ -79,6 +79,7 @@ describe("npm publish metadata", () => {
       "defineEntity",
       "GitDbDataSource",
       "GitDbRepository",
+      "GitDbEntityIndexDefinition",
       "GitDbInsertResult",
       "GitDbSaveManyResult",
       "GitDbEngine",

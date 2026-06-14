@@ -54,6 +54,35 @@ describe("GitDB ORM", () => {
     expect(() => defineEntity(entity)).toThrow()
   })
 
+  it("validates secondary index metadata", () => {
+    // Given: entity metadata with a declared equality-only secondary index.
+    const indexed = defineEntity<Person>({
+      columns: {
+        id: "STRING",
+        name: "STRING",
+        team_id: "STRING",
+      },
+      indexes: [{ columns: ["team_id"], name: "people_team_id_idx" }],
+      primaryKey: "id",
+      tableName: "people",
+    })
+
+    // When/Then: valid index metadata is preserved for the later index runtime.
+    expect(indexed.indexes).toEqual([{ columns: ["team_id"], name: "people_team_id_idx" }])
+    expect(() =>
+      defineEntity<Record<string, string>>({
+        columns: {
+          id: "STRING",
+          name: "STRING",
+          team_id: "STRING",
+        },
+        indexes: [{ columns: ["missing"], name: "people_missing_idx" }],
+        primaryKey: "id",
+        tableName: "people",
+      }),
+    ).toThrow("indexed column missing does not exist")
+  })
+
   it("saves, finds, and deletes entities through a TypeORM-style repository", async () => {
     // Given: a GitDB data source synchronized from entity metadata.
     const root = await mkdtemp(join(tmpdir(), "gitdb-orm-"))
