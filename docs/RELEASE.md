@@ -136,12 +136,16 @@ Official reference: https://docs.npmjs.com/trusted-publishers/
 
 Create a GitHub release only after local verification, benchmark comparison,
 package dry-run, and trusted publisher configuration are complete. Release
-notes should include:
+notes should start from `docs/RELEASE_NOTES.md` and include:
 
 - Architecture changes in the runtime/storage engine.
 - Performance deltas from `docs/BENCHMARKS.md` and `site/benchmark.json`.
 - Migration notes from `docs/MIGRATION.md`.
 - Known limits and credential-gated follow-up work.
+
+Use the Pull Request Draft and Live Handoff Checklist in
+`docs/RELEASE_NOTES.md` for PR creation, npm publish, Pages deployment, and
+post-release smoke validation.
 
 ## Post-Release Validation
 
