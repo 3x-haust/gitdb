@@ -32,8 +32,8 @@ try {
     synchronize: true,
   })
 
-  await dataSource.getRepository(Team).save({ id: "t1", name: "Storage" })
-  await dataSource.getRepository(Person).save({ id: "p1", name: "Lin", team_id: "t1" })
+  await dataSource.getRepository(Team).insertMany([{ id: "t1", name: "Storage" }])
+  await dataSource.getRepository(Person).insertMany([{ id: "p1", name: "Lin", team_id: "t1" }])
 
   const joined = await dataSource.query(
     "SELECT people.name AS person, teams.name AS team FROM people JOIN teams ON people.team_id = teams.id",

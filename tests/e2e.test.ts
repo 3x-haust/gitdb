@@ -67,4 +67,38 @@ describe("GitDB first-party runtime", () => {
       { id: "p1", name: "Lin", team_id: "t1" },
     ])
   })
+
+  it("bulk repositories survive encrypted reopen", async () => {
+    // Given: encrypted local storage and synchronized repositories.
+    const root = await mkdtemp(join(tmpdir(), "gitdb-runtime-bulk-"))
+    const key = Buffer.alloc(32, 17).toString("base64url")
+    const cipher = createAesGcmCipher(key)
+    const entities = [TeamEntity, PersonEntity]
+    const dataSource = await createGitDbDataSource({
+      entities,
+      store: new LocalEncryptedStore({ cipher, root }),
+      synchronize: true,
+    })
+
+    // When: repositories use bulk APIs and the database reopens.
+    await dataSource.getRepository(TeamEntity).insertMany([
+      { id: "t1", name: "Storage" },
+      { id: "t2", name: "Runtime" },
+    ])
+    await dataSource.getRepository(PersonEntity).saveMany([
+      { id: "p1", name: "Lin", team_id: "t1" },
+      { id: "p2", name: "Ada", team_id: "t2" },
+    ])
+    const reopened = await createGitDbDataSource({
+      entities,
+      store: new LocalEncryptedStore({ cipher: createAesGcmCipher(key), root }),
+      synchronize: false,
+    })
+
+    // Then: bulk-written rows survive encrypted replay.
+    await expect(reopened.getRepository(PersonEntity).find()).resolves.toEqual([
+      { id: "p1", name: "Lin", team_id: "t1" },
+      { id: "p2", name: "Ada", team_id: "t2" },
+    ])
+  })
 })

@@ -13,6 +13,8 @@ this list as internal unless a future release documents it here.
 - `defineEntity`
 - `GitDbDataSource`
 - `GitDbRepository`
+- `GitDbInsertResult`
+- `GitDbSaveManyResult`
 - `GitDbEngine`
 - `GitDbDurabilityMode`
 - `GitDbEngineOptions`

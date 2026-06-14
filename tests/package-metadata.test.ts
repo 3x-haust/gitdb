@@ -79,6 +79,8 @@ describe("npm publish metadata", () => {
       "defineEntity",
       "GitDbDataSource",
       "GitDbRepository",
+      "GitDbInsertResult",
+      "GitDbSaveManyResult",
       "GitDbEngine",
       "LocalPlaintextStore",
       "LocalEncryptedStore",

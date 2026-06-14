@@ -10,7 +10,9 @@ export {
   GitDbDataSource,
   type GitDbDataSourceOptions,
   type GitDbEntityDefinition,
+  type GitDbInsertResult,
   GitDbRepository,
+  type GitDbSaveManyResult,
 } from "./orm/index.js"
 export {
   GitDbEngine,

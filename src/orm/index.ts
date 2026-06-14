@@ -31,6 +31,14 @@ export type GitDbDataSourceOptions = {
   readonly synchronize?: boolean
 }
 
+export type GitDbInsertResult = {
+  readonly inserted: number
+}
+
+export type GitDbSaveManyResult = {
+  readonly saved: number
+}
+
 const EntityDefinitionSchema = z
   .object({
     columns: z.record(z.string().min(1), z.enum(GitDbColumnTypes)),
@@ -102,10 +110,36 @@ export class GitDbRepository<Row extends object> {
   }
 
   async save(row: Row): Promise<void> {
+    await this.saveMany([row])
+  }
+
+  async saveMany(rows: readonly Row[]): Promise<GitDbSaveManyResult> {
+    if (rows.length === 0) {
+      return { saved: 0 }
+    }
     await this.#engine.transaction(async (transaction) => {
-      await transaction.execute(deleteSql(this.#entity, primaryKeyWhere(this.#entity, row)))
-      await transaction.execute(insertSql(this.#entity, row))
+      for (const row of rows) {
+        await transaction.execute(deleteSql(this.#entity, primaryKeyWhere(this.#entity, row)))
+        await transaction.execute(insertSql(this.#entity, row))
+      }
     })
+    return { saved: rows.length }
+  }
+
+  async insert(row: Row): Promise<GitDbInsertResult> {
+    return await this.insertMany([row])
+  }
+
+  async insertMany(rows: readonly Row[]): Promise<GitDbInsertResult> {
+    if (rows.length === 0) {
+      return { inserted: 0 }
+    }
+    await this.#engine.transaction(async (transaction) => {
+      for (const row of rows) {
+        await transaction.execute(insertSql(this.#entity, row))
+      }
+    })
+    return { inserted: rows.length }
   }
 
   async find(options: FindOptions<Row> = {}): Promise<readonly Row[]> {
