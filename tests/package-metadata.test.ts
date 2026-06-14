@@ -69,4 +69,57 @@ describe("npm publish metadata", () => {
     // Then: the gate builds first and runs the dedicated validator.
     expect(command).toBe("corepack pnpm build && node scripts/benchmark-gate.mjs")
   })
+
+  it("keeps public API exports documented by the migration guide", async () => {
+    // Given: root exports are the stable npm API consumers compile against.
+    const index = await readFile("src/index.ts", "utf8")
+    const migration = await readFile("docs/MIGRATION.md", "utf8")
+    const publicSymbols = [
+      "createGitDbDataSource",
+      "defineEntity",
+      "GitDbDataSource",
+      "GitDbRepository",
+      "GitDbEngine",
+      "LocalPlaintextStore",
+      "LocalEncryptedStore",
+      "GitHubEncryptedStore",
+      "GitDbStore",
+      "GitDbStoreV2",
+      "GitDbCommitBatch",
+      "GitDbStoreCapabilities",
+      "commitBatchThroughStore",
+    ] as const
+
+    // When/Then: removing a public symbol requires updating migration documentation too.
+    for (const symbol of publicSymbols) {
+      expect(index).toContain(symbol)
+      expect(migration).toContain(symbol)
+    }
+  })
+
+  it("documents v1 to v2 storage migration policy", async () => {
+    // Given: storage format claims are part of the release contract.
+    const migration = await readFile("docs/MIGRATION.md", "utf8")
+
+    // When/Then: the guide states compatibility, migration behavior, and rollback terms.
+    expect(migration).toContain("manifest v1")
+    expect(migration).toContain("store contract v2")
+    expect(migration).toContain("rollback")
+  })
+
+  it("keeps the npm package ESM-only and scoped to runtime docs", () => {
+    // Given: npm package metadata is the install contract.
+    const metadata = packageJson
+    const rootExport = metadata.exports["."]
+
+    // When/Then: consumers get an ESM package without test/site/evidence payloads.
+    expect(metadata.type).toBe("module")
+    expect(rootExport).not.toHaveProperty("require")
+    expect(metadata.files).toEqual(["dist/src", "README.md", "docs"])
+    expect(metadata.files).not.toContain("site")
+    expect(metadata.files).not.toContain("tests")
+    expect(metadata.files).not.toContain("plans")
+    expect(metadata.files).not.toContain("evidence")
+    expect(metadata.files).not.toContain(".omo")
+  })
 })
