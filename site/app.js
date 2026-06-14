@@ -4,6 +4,8 @@ const numberFormatter = new Intl.NumberFormat("en-US", {
 })
 
 const emptyBenchmarkData = {
+  comparisons: [],
+  current: { metadata: null },
   scenarios: [],
 }
 
@@ -23,16 +25,37 @@ async function loadBenchmark() {
 
 function render(data) {
   const scenarios = data.scenarios ?? []
-  const raw = scenarios.find((s) => s.key === "local-plaintext")
-  const orm = scenarios.find((s) => s.key === "orm-local-plaintext")
-  setText("hero-raw-wps", formatNumber(raw?.writesPerSecond))
-  setText("hero-orm-wps", formatNumber(orm?.writesPerSecond))
+  const comparisons = data.comparisons ?? []
+  const local = findScenario(scenarios, "local-plaintext")
+  const saveSingle = findScenario(scenarios, "orm-save-single")
+  const insertMany = findScenario(scenarios, "orm-insert-many")
+  const indexed = findScenario(scenarios, "orm-indexed-lookup")
+  setText("hero-raw-wps", formatNumber(local?.writesPerSecond))
+  setText("hero-bulk-delta", formatRatio(insertMany?.writesPerSecond, saveSingle?.writesPerSecond))
   setText(
-    "hero-join-ms",
-    raw?.joinMs !== undefined ? `${numberFormatter.format(raw.joinMs)} ms` : "n/a",
+    "hero-index-ms",
+    indexed?.joinMs === undefined ? "n/a" : `${formatNumber(indexed.joinMs)} ms`,
   )
+  setText("benchmark-meta", metadataText(data.current?.metadata))
+  renderComparisons(comparisons)
   renderRows(scenarios)
   renderBars(scenarios)
+}
+
+function renderComparisons(comparisons) {
+  const target = document.getElementById("comparison-grid")
+  if (target === null) {
+    return
+  }
+  target.replaceChildren()
+  for (const item of comparisons.slice(0, 3)) {
+    const node = document.createElement("article")
+    node.className = "comparison"
+    node.append(smallText(item.scenario))
+    node.append(strongText(formatPercent(item.writesPerSecondChangePct)))
+    node.append(smallText(`previous ${formatNumber(item.baseline?.writesPerSecond)} w/s`))
+    target.append(node)
+  }
 }
 
 function renderRows(scenarios) {
@@ -57,7 +80,7 @@ function renderRows(scenarios) {
     row.append(tableCell(formatNumber(item.writesPerSecond)))
     row.append(tableCell(`${formatNumber(item.writeMs)} ms`))
     row.append(tableCell(`${formatNumber(item.joinMs)} ms`))
-    row.append(tableCell(item.reopenMs > 0 ? `${formatNumber(item.reopenMs)} ms` : "—"))
+    row.append(tableCell(`${formatNumber(item.reopenMs)} ms`))
     target.append(row)
   }
 }
@@ -68,9 +91,12 @@ function renderBars(scenarios) {
     return
   }
   target.replaceChildren()
-  const max = scenarios.reduce((m, s) => Math.max(m, s.writesPerSecond ?? 0), 0)
+  const max = scenarios.reduce(
+    (value, scenario) => Math.max(value, scenario.writesPerSecond ?? 0),
+    0,
+  )
   if (max === 0) {
-    target.append(emptyState())
+    target.append(smallText("Benchmark evidence pending."))
     return
   }
   for (const item of scenarios) {
@@ -84,23 +110,33 @@ function barRow(item, max) {
 
   const label = document.createElement("div")
   label.className = "bar-label"
-  label.append(span(item.label))
-  label.append(span(`${formatNumber(item.writesPerSecond)} w/s`))
+  label.append(smallText(item.label))
+  label.append(smallText(`${formatNumber(item.writesPerSecond)} w/s`))
 
-  const bars = document.createElement("div")
-  bars.className = "bars"
-  bars.append(bar(item.key, item.writesPerSecond, max))
+  const track = document.createElement("div")
+  track.className = "bar-track"
+  track.append(bar(item.key, item.writesPerSecond, max))
 
   row.append(label)
-  row.append(bars)
+  row.append(track)
   return row
 }
 
-function bar(kind, value, max) {
+function bar(key, value, max) {
   const element = document.createElement("div")
-  element.className = `bar ${kind === "orm-local-plaintext" ? "orm" : "current"}`
+  element.className = `bar ${barTone(key)}`
   element.style.width = `${Math.max(4, (value / max) * 100)}%`
   return element
+}
+
+function barTone(key) {
+  if (key === "orm-insert-many" || key === "orm-indexed-lookup") {
+    return "accent"
+  }
+  if (key === "orm-save-single" || key === "orm-insert") {
+    return "slow"
+  }
+  return "current"
 }
 
 function tableCell(value, align = "right") {
@@ -112,15 +148,15 @@ function tableCell(value, align = "right") {
   return cell
 }
 
-function span(value) {
+function smallText(value) {
   const element = document.createElement("span")
   element.textContent = value
   return element
 }
 
-function emptyState() {
-  const element = document.createElement("p")
-  element.textContent = "Benchmark evidence pending."
+function strongText(value) {
+  const element = document.createElement("strong")
+  element.textContent = value
   return element
 }
 
@@ -131,6 +167,29 @@ function setText(id, value) {
   }
 }
 
+function findScenario(scenarios, key) {
+  return scenarios.find((scenario) => scenario.key === key)
+}
+
+function metadataText(metadata) {
+  if (metadata === null || metadata === undefined) {
+    return "Benchmark metadata unavailable."
+  }
+  return `${metadata.rows} rows, ${metadata.node}, ${metadata.platform}/${metadata.arch}, repeat ${metadata.repeatCount}, warmup ${metadata.warmupCount}.`
+}
+
 function formatNumber(value) {
   return typeof value === "number" ? numberFormatter.format(value) : "n/a"
+}
+
+function formatRatio(after, before) {
+  return typeof after === "number" && typeof before === "number" && before > 0
+    ? `${numberFormatter.format(after / before)}x`
+    : "n/a"
+}
+
+function formatPercent(value) {
+  return typeof value === "number"
+    ? `${value >= 0 ? "+" : ""}${numberFormatter.format(value)}%`
+    : "n/a"
 }

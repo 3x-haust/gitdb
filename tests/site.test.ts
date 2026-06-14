@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest"
 
 type BenchmarkEvidence = {
   readonly comparisons?: readonly unknown[]
-  readonly scenarios: readonly unknown[]
+  readonly current?: {
+    readonly metadata?: unknown
+  }
+  readonly scenarios: readonly BenchmarkScenario[]
+}
+
+type BenchmarkScenario = {
+  readonly key: string
 }
 
 describe("website", () => {
@@ -14,7 +21,20 @@ describe("website", () => {
     if (!isBenchmarkEvidence(parsed)) {
       throw new Error("invalid benchmark evidence")
     }
-    expect(parsed.scenarios.length).toBeGreaterThan(0)
+    expect(parsed.scenarios.map((scenario) => scenario.key)).toEqual(
+      expect.arrayContaining([
+        "local-plaintext",
+        "local-encrypted",
+        "orm-save-single",
+        "orm-insert-many",
+        "orm-save-many",
+        "orm-indexed-lookup",
+        "reopen",
+        "compaction",
+      ]),
+    )
+    expect(parsed.scenarios.length).toBeGreaterThanOrEqual(8)
+    expect(parsed.current?.metadata).toBeDefined()
   })
 
   it("deploys the site directory through GitHub Pages", async () => {
@@ -24,9 +44,15 @@ describe("website", () => {
 
     expect(workflow).toContain("path: site")
     expect(app).toContain("./benchmark.json")
+    expect(app).toContain("orm-indexed-lookup")
     expect(index).toContain("GitHub Repo + DB Runtime")
-    expect(index).toContain("A runtime, log, and snapshot system over repository storage")
+    expect(index).toContain("Guarantee Matrix")
+    expect(index).toContain("Transactions")
+    expect(index).toContain("Compaction")
     expect(index).toContain("./assets/runtime-map.svg")
+    expect(index).toContain("docs/API.md")
+    expect(index).toContain("docs/RELEASE.md")
+    expect(index).not.toMatch(/PostgreSQL|Prisma|facade|postgresql:\/\//i)
   })
 })
 
@@ -35,6 +61,13 @@ function isBenchmarkEvidence(value: unknown): value is BenchmarkEvidence {
     typeof value === "object" &&
     value !== null &&
     "scenarios" in value &&
-    Array.isArray(value.scenarios)
+    Array.isArray(value.scenarios) &&
+    value.scenarios.every(isBenchmarkScenario)
+  )
+}
+
+function isBenchmarkScenario(value: unknown): value is BenchmarkScenario {
+  return (
+    typeof value === "object" && value !== null && "key" in value && typeof value.key === "string"
   )
 }
