@@ -3,7 +3,13 @@ import { z } from "zod"
 import type { Cipher } from "../crypto/aes-gcm.js"
 import { GitDbStorageError } from "../errors.js"
 import { type GitDbStore, storeCapabilities } from "../storage/store.js"
-import { type GitDbManifest, type PersistedMutation, type SegmentId, segmentId } from "../types.js"
+import {
+  type GitDbManifest,
+  type GitDbManifestMetadata,
+  type PersistedMutation,
+  type SegmentId,
+  segmentId,
+} from "../types.js"
 import {
   gitHubWriteError,
   isGitHubConflict,
@@ -14,11 +20,17 @@ import { ensureGitHubRepository } from "./repository.js"
 import { type GitHubConfig, GitHubFileSchema } from "./types.js"
 
 const ManifestSchema = z.object({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   sequence: z.number().int().nonnegative(),
   createdAt: z.string(),
   updatedAt: z.string(),
   logSegments: z.array(z.string()),
+  metadata: z
+    .object({
+      migratedFrom: z.literal(1).optional(),
+      storageEngine: z.literal("gitdb"),
+    })
+    .optional(),
 })
 
 const MutationSchema = z.object({
@@ -55,14 +67,24 @@ export class GitHubEncryptedStore implements GitDbStore {
   }
 
   async readManifest(): Promise<GitDbManifest | null> {
-    const payload = await this.#readNullable(`${this.#config.prefix}/manifest.enc`)
+    const path = `${this.#config.prefix}/manifest.enc`
+    const payload = await this.#readNullable(path)
     if (payload === null) {
       return null
     }
-    const parsed = ManifestSchema.parse(JSON.parse(this.#cipher.open(payload).toString("utf8")))
-    return {
-      ...parsed,
-      logSegments: parsed.logSegments.map(segmentId),
+    try {
+      const parsed = ManifestSchema.parse(JSON.parse(this.#cipher.open(payload).toString("utf8")))
+      const manifest = {
+        createdAt: parsed.createdAt,
+        logSegments: parsed.logSegments.map(segmentId),
+        sequence: parsed.sequence,
+        updatedAt: parsed.updatedAt,
+        version: parsed.version,
+      }
+      const metadata = normalizeManifestMetadata(parsed.metadata)
+      return metadata === undefined ? manifest : { ...manifest, metadata }
+    } catch (error) {
+      throw manifestReadError(path, error)
     }
   }
 
@@ -193,4 +215,20 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms)
   })
+}
+
+function manifestReadError(path: string, error: unknown): GitDbStorageError {
+  const detail = error instanceof Error ? error.message : String(error)
+  return new GitDbStorageError(`failed to read GitHub manifest at ${path}: ${detail}`)
+}
+
+function normalizeManifestMetadata(
+  metadata: { readonly migratedFrom?: 1 | undefined; readonly storageEngine: "gitdb" } | undefined,
+): GitDbManifestMetadata | undefined {
+  if (metadata === undefined) {
+    return undefined
+  }
+  return metadata.migratedFrom === undefined
+    ? { storageEngine: metadata.storageEngine }
+    : { migratedFrom: metadata.migratedFrom, storageEngine: metadata.storageEngine }
 }

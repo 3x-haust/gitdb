@@ -72,6 +72,32 @@ describe("GitHubEncryptedStore", () => {
     expect(parsedMutations).toEqual([mutation])
   })
 
+  it("reads encrypted v2 manifest metadata from GitHub contents", async () => {
+    // Given: GitHub returns an encrypted v2 manifest payload.
+    const cipher = createAesGcmCipher(key)
+    const manifest: GitDbManifest = {
+      createdAt: "2026-06-14T00:00:00.000Z",
+      logSegments: [],
+      metadata: { migratedFrom: 1, storageEngine: "gitdb" },
+      sequence: 0,
+      updatedAt: "2026-06-14T00:00:00.000Z",
+      version: 2,
+    }
+    octokit.getContent.mockImplementation(async ({ path }: { readonly path: string }) => {
+      if (path === "gitdb/v1/manifest.enc") {
+        return { data: encodedEncryptedFile(cipher, manifest, "manifest-sha") }
+      }
+      throw new FakeGitHubStatusError(404)
+    })
+    const store = new GitHubEncryptedStore(config, cipher)
+
+    // When: the encrypted store reads the manifest.
+    const parsedManifest = await store.readManifest()
+
+    // Then: v2 metadata survives the encrypted boundary.
+    expect(parsedManifest).toEqual(manifest)
+  })
+
   it("writes encrypted contents without exposing table names or SQL text", async () => {
     // Given: GitHub has no existing encrypted segment.
     const cipher = createAesGcmCipher(key)

@@ -3,6 +3,7 @@ import { commitBatchThroughStore, type GitDbStore } from "../storage/store.js"
 import {
   type GitDbDurabilityMode,
   type GitDbManifest,
+  type GitDbManifestMetadata,
   type PersistedMutation,
   type SqlResult,
   segmentId,
@@ -240,9 +241,9 @@ export class GitDbEngine {
   }
 }
 
-function nextManifestMetadata(manifest: GitDbManifest) {
+function nextManifestMetadata(manifest: GitDbManifest): GitDbManifestMetadata {
   if (manifest.version === 1) {
-    return { migratedFrom: 1, storageEngine: "gitdb" } as const
+    return { migratedFrom: 1, storageEngine: "gitdb" }
   }
   return manifest.metadata ?? { storageEngine: "gitdb" }
 }
