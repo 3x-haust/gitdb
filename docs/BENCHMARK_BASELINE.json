@@ -1,0 +1,30 @@
+{
+  "generatedAt": "2026-06-14T01:35:43.313Z",
+  "label": "previous runtime baseline",
+  "results": [
+    {
+      "joinMs": 32.97,
+      "label": "local plaintext visible snapshots",
+      "reopenMs": 140.05,
+      "rows": 250,
+      "writeMs": 1443.9,
+      "writesPerSecond": 173.14
+    },
+    {
+      "joinMs": 4.31,
+      "label": "local encrypted mutation log",
+      "reopenMs": 322.51,
+      "rows": 250,
+      "writeMs": 761.99,
+      "writesPerSecond": 328.09
+    },
+    {
+      "joinMs": 1.3,
+      "label": "orm local plaintext indexed lookup",
+      "reopenMs": 136.29,
+      "rows": 250,
+      "writeMs": 5377.34,
+      "writesPerSecond": 46.49
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import { promisify } from "node:util"
 import {
   buildBenchmarkEvidence,
   formatComparisonMarkdown,
+  parseBenchmarkEvidence,
   parseBenchmarkOutput,
 } from "./benchmark-report.mjs"
 
@@ -14,12 +15,14 @@ const currentPath = requireValue(options.current, "--current")
 const baselineSource = await loadBaselineSource(options)
 const currentText = await readFile(currentPath, "utf8")
 const baselineText = baselineSource.text
+const currentEvidence = parseBenchmarkEvidence(currentText)
 const evidence = buildBenchmarkEvidence({
   baseline: parseBenchmarkOutput(baselineText),
   baselineLabel: options.baselineLabel ?? "previous documented run",
   baselineSource: baselineSource.source,
-  current: parseBenchmarkOutput(currentText),
+  current: currentEvidence.results,
   currentLabel: options.currentLabel ?? "current working tree",
+  currentMetadata: currentEvidence.metadata,
   currentSource: currentPath,
 })
 const markdown = formatComparisonMarkdown(evidence)

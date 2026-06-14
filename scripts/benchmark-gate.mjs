@@ -4,18 +4,19 @@ import { promisify } from "node:util"
 
 const execFileAsync = promisify(execFile)
 
-const CURRENT_REQUIRED_SCENARIOS = ["local-plaintext", "local-encrypted", "orm-local-plaintext"]
-
-const COMPLETE_REQUIRED_SCENARIOS = [
+const CURRENT_REQUIRED_SCENARIOS = [
   "local-plaintext",
   "local-encrypted",
-  "orm-local-plaintext",
+  "orm-save-single",
   "orm-insert",
   "orm-insert-many",
   "orm-save-many",
+  "orm-indexed-lookup",
   "reopen",
   "compaction",
 ]
+
+const COMPLETE_REQUIRED_SCENARIOS = CURRENT_REQUIRED_SCENARIOS
 
 const THRESHOLDS = {
   joinMs: 30_000,
@@ -180,13 +181,14 @@ function positiveFiniteNumber(value, field) {
 
 function scenarioKey(label) {
   const normalized = label.toLowerCase()
-  if (normalized.startsWith("orm local plaintext")) return "orm-local-plaintext"
+  if (normalized.includes("save()")) return "orm-save-single"
   if (normalized.includes("insertmany") || normalized.includes("insert many"))
     return "orm-insert-many"
   if (normalized.includes("savemany") || normalized.includes("save many")) return "orm-save-many"
-  if (normalized.includes("orm insert")) return "orm-insert"
+  if (normalized.includes("insert()")) return "orm-insert"
+  if (normalized.includes("indexed")) return "orm-indexed-lookup"
   if (normalized.includes("compaction")) return "compaction"
-  if (normalized.includes("reopen")) return "reopen"
+  if (normalized.includes("reopen checkpoint")) return "reopen"
   if (normalized.startsWith("local plaintext")) return "local-plaintext"
   if (normalized.startsWith("local encrypted")) return "local-encrypted"
   return normalized.replaceAll(/\s+/g, "-")

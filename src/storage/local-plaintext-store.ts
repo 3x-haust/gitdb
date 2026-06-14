@@ -17,7 +17,6 @@ import {
   stringifyPlaintext,
 } from "./plaintext-codec.js"
 import {
-  commitBatchWithV1Store,
   type GitDbCheckpoint,
   type GitDbCommitBatch,
   type GitDbCommitResult,
@@ -30,6 +29,8 @@ import {
   storeCapabilities,
 } from "./store.js"
 import { DEFAULT_VISIBLE_SNAPSHOT_PAGE_SIZE_BYTES } from "./visible-pages.js"
+
+const MAX_CONCURRENT_BATCH_WRITES = 32
 
 type LocalPlaintextStoreOptions = {
   readonly root: string
@@ -90,7 +91,10 @@ export class LocalPlaintextStore implements GitDbStore {
   async commitBatch(batch: GitDbCommitBatch): Promise<GitDbCommitResult> {
     const lock = await this.acquireLock({ timeoutMs: 0 })
     try {
-      return await commitBatchWithV1Store(this, batch)
+      await this.#assertManifestCompareAndSwap(batch.compareAndSwap?.expectedSequence)
+      const segments = await appendMutationsConcurrently(this, batch.mutations)
+      await this.writeManifest(batch.manifest)
+      return { manifest: batch.manifest, segments }
     } finally {
       await lock.release()
     }
@@ -185,6 +189,19 @@ export class LocalPlaintextStore implements GitDbStore {
       throw error
     }
   }
+
+  async #assertManifestCompareAndSwap(expectedSequence: number | null | undefined): Promise<void> {
+    if (expectedSequence === undefined) {
+      return
+    }
+    const current = await this.readManifest()
+    const currentSequence = current?.sequence ?? null
+    if (currentSequence !== expectedSequence) {
+      throw new GitDbStorageError(
+        `manifest compare-and-swap failed: expected sequence ${expectedSequence}, got ${currentSequence}`,
+      )
+    }
+  }
 }
 
 function manifestReadError(path: string, error: unknown): GitDbStorageError {
@@ -194,4 +211,29 @@ function manifestReadError(path: string, error: unknown): GitDbStorageError {
 
 function sequenceForSegment(segment: SegmentId): number {
   return Number.parseInt(segment, 10)
+}
+
+async function appendMutationsConcurrently(
+  store: LocalPlaintextStore,
+  mutations: readonly PersistedMutation[],
+): Promise<readonly SegmentId[]> {
+  const indexedSegments: { readonly index: number; readonly segment: SegmentId }[] = []
+  let nextIndex = 0
+  const workerCount = Math.min(MAX_CONCURRENT_BATCH_WRITES, mutations.length)
+  const workers = Array.from({ length: workerCount }, async () => {
+    for (;;) {
+      const index = nextIndex
+      nextIndex += 1
+      if (index >= mutations.length) {
+        return
+      }
+      const mutation = mutations[index]
+      if (mutation === undefined) {
+        throw new GitDbStorageError(`missing mutation at batch index ${index}`)
+      }
+      indexedSegments.push({ index, segment: await store.appendMutation(mutation) })
+    }
+  })
+  await Promise.all(workers)
+  return indexedSegments.sort((left, right) => left.index - right.index).map((item) => item.segment)
 }

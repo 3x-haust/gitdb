@@ -1,8 +1,8 @@
 # GitDB Benchmarks
 
-Benchmarks separate local execution from remote durability. GitDB should feel
-fast because reads and query planning run in the local runtime; GitHub is a
-durable sync and audit layer, not the per-query hot path.
+Benchmarks separate local execution from remote durability. Queries and planning
+run in the local runtime; GitHub is a durable sync and audit layer, not the
+per-query hot path.
 
 ## Commands
 
@@ -12,70 +12,120 @@ Run the current local benchmark:
 GITDB_BENCH_ROWS=250 corepack pnpm benchmark:evaluate
 ```
 
-Refresh the website comparison evidence:
+Refresh website JSON and Markdown comparison evidence:
 
 ```bash
 GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
 ```
 
-Run the CI smoke gate:
+Run release gates:
 
 ```bash
-GITDB_BENCH_ROWS=25 corepack pnpm benchmark:gate
+GITDB_BENCH_ROWS=250 corepack pnpm benchmark:gate
+GITDB_BENCH_ROWS=1000 corepack pnpm benchmark:gate
 ```
 
-## Current Smoke Evidence
+The 10k-row suite is available for manual investigation, but it is not a quick
+CI gate because single-row transaction scenarios intentionally take time:
 
-Captured on 2026-06-14 KST with `GITDB_BENCH_ROWS=25 corepack pnpm
-benchmark:evaluate`:
+```bash
+GITDB_BENCH_ROWS=10000 corepack pnpm benchmark:gate
+```
+
+Optional live GitHub storage benchmarking remains credential-gated:
+
+```bash
+GITDB_BENCH_GITHUB_ROWS=8 corepack pnpm benchmark:github
+```
+
+## Current Evidence
+
+Captured on 2026-06-15 KST with:
+
+```bash
+GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
+```
+
+Runtime metadata:
+
+| Field | Value |
+| --- | --- |
+| Node | v24.11.0 |
+| Platform | darwin arm64 |
+| CPU | Apple M5 |
+| Repeat | 1 |
+| Warmup | 0 |
 
 | Scenario | Rows | Write ms | Writes/s | Query ms | Reopen ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| local plaintext throttled visible snapshots | 25 | 646.19 | 38.69 | 10.26 | 20.38 |
-| local encrypted mutation log | 25 | 650.07 | 38.46 | 2.06 | 24.26 |
-| orm local plaintext indexed lookup | 25 | 1012.42 | 24.69 | 1.47 | 32.68 |
-| local plaintext compaction | 25 | 96.23 | 259.80 | 2.58 | 11.56 |
+| local plaintext transaction batch | 250 | 1569.75 | 159.26 | 8.77 | 166.59 |
+| local encrypted transaction batch | 250 | 2067.14 | 120.94 | 0.69 | 40.60 |
+| orm save() single transactions | 250 | 9728.13 | 25.70 | 0.29 | 122.59 |
+| orm insert() single transactions | 250 | 7883.98 | 31.71 | 0.21 | 48.43 |
+| orm insertMany bulk transaction | 250 | 1270.77 | 196.73 | 0.19 | 75.81 |
+| orm saveMany bulk transaction | 250 | 2918.09 | 85.67 | 0.13 | 148.51 |
+| orm indexed equality lookup | 250 | 1404.37 | 178.02 | 0.11 | 61.00 |
+| local plaintext reopen checkpoint | 250 | 1289.81 | 193.83 | 2.79 | 320.73 |
+| local plaintext compaction | 250 | 121.74 | 2053.54 | 0.74 | 24.09 |
 
-The smoke run is intentionally small so CI can catch regressions without making
-wall-clock speed the product contract.
+## Previous Baseline Comparison
 
-## Previous Local Run
+The same-row previous runtime baseline is stored in
+`docs/BENCHMARK_BASELINE.json`. Current comparison:
 
-The previous documented local engine comparison is retained as historical
-context:
+| Scenario | Previous writes/s | Current writes/s | Change | Write ms change | Query ms change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| local plaintext transaction batch | 173.14 | 159.26 | -8.02% | -8.72% | +73.40% |
+| local encrypted transaction batch | 328.09 | 120.94 | -63.14% | -171.28% | +83.92% |
+| orm indexed equality lookup | 46.49 | 178.02 | +282.91% | +73.88% | +91.82% |
 
-| Scenario | Previous writes/s | Current writes/s | Change |
-| --- | ---: | ---: | ---: |
-| local plaintext visible snapshots | 173.14 | 1703.61 | +883.95% |
-| local encrypted mutation log | 328.09 | 1066.70 | +225.12% |
+The headline improvement is the first-party ORM path: indexed lookup plus bulk
+write setup now runs at 178.02 writes/s, a 3.83x speedup over the previous ORM
+baseline. Local plaintext write throughput is slightly below the previous raw
+baseline in this run, while query latency is still much lower. Local encrypted
+write throughput is currently slower than the older baseline because encryption
+still writes per-segment ciphertext; query and reopen latency improved, and
+encrypted compaction remains future work.
 
-Retired server-adapter numbers are no longer part of the public benchmark
-surface. The benchmark now measures the first-party runtime, repository API,
-indexed lookup, reopen latency, compaction, and optional GitHub tree-commit sync.
+## Bulk API Delta
+
+The single-row APIs remain in the benchmark because they show the cost of
+committing every row independently:
+
+| Path | Writes/s | Compared with save() |
+| --- | ---: | ---: |
+| `save()` per row | 25.70 | 1.00x |
+| `insert()` per row | 31.71 | 1.23x |
+| `insertMany()` | 196.73 | 7.66x |
+| `saveMany()` | 85.67 | 3.33x |
+
+For application code, prefer `insertMany()` and `saveMany()` when a workflow can
+commit a logical batch as one transaction.
 
 ## How To Read The Numbers
 
 - `writeMs` is the time spent on the scenario's write or maintenance operation.
 - `writesPerSecond` normalizes `rows / writeMs`.
 - `Query ms` is a join for engine scenarios and an indexed equality lookup for
-  the ORM scenario.
-- `reopenMs` measures a fresh runtime opening the committed store and running the
-  validation query.
-
-For bulk writes, prefer `insertMany()` and `saveMany()` over repeated single-row
-`save()` calls. For remote durability, GitHub tree commits batch files into one
-commit; GitHub is still not used for SELECT execution.
+  ORM/index scenarios.
+- `reopenMs` measures a fresh runtime opening the committed store and running
+  the validation query.
+- The benchmark runner emits JSON metadata for Node, platform, CPU, repeat
+  count, warmup count, and row count.
 
 ## Benchmark Gate
 
 `benchmark:gate` validates:
 
-- required scenario keys
-- positive finite numeric fields
-- conservative latency thresholds
-- repeat metadata when a JSON evidence envelope is provided
+- local plaintext transaction batch
+- local encrypted transaction batch
+- ORM single-row `save()`
+- ORM single-row `insert()`
+- ORM `insertMany()`
+- ORM `saveMany()`
+- indexed equality lookup
+- reopen checkpoint
+- compaction
 
-The default current profile checks local plaintext, local encrypted, and ORM
-local plaintext scenarios. The complete profile also reserves keys for
-`insertMany`, `saveMany`, reopen, and compaction evidence as the benchmark suite
-expands.
+It also validates positive finite numeric fields, conservative latency
+thresholds, and repeat metadata when a JSON evidence envelope is provided.

@@ -1,9 +1,15 @@
+export { formatComparisonMarkdown } from "./benchmark-report-format.mjs"
+
 export function parseBenchmarkOutput(text) {
+  return parseBenchmarkEvidence(text).results
+}
+
+export function parseBenchmarkEvidence(text) {
   const trimmed = text.trim()
   if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
-    return parseJsonResults(trimmed)
+    return parseJsonEvidence(trimmed)
   }
-  return parseMarkdownResults(text)
+  return { metadata: null, results: parseMarkdownResults(text) }
 }
 
 export function buildBenchmarkEvidence({
@@ -12,6 +18,7 @@ export function buildBenchmarkEvidence({
   baselineSource,
   current,
   currentLabel,
+  currentMetadata,
   currentSource,
 }) {
   const baselineByKey = new Map()
@@ -40,6 +47,7 @@ export function buildBenchmarkEvidence({
     comparisons,
     current: {
       label: currentLabel,
+      metadata: currentMetadata ?? null,
       source: currentSource,
     },
     generatedAt: new Date().toISOString(),
@@ -48,26 +56,29 @@ export function buildBenchmarkEvidence({
   }
 }
 
-export function formatComparisonMarkdown(evidence) {
-  const lines = [
-    "| Scenario | Previous writes/s | Current writes/s | Change | Write ms change | Join ms change |",
-    "| --- | ---: | ---: | ---: | ---: | ---: |",
-  ]
-  for (const item of evidence.comparisons) {
-    lines.push(
-      `| ${item.scenario} | ${fixed(item.baseline.writesPerSecond)} | ${fixed(item.current.writesPerSecond)} | ${formatPct(item.writesPerSecondChangePct)} | ${formatPct(item.writeMsChangePct)} | ${formatPct(item.joinMsChangePct)} |`,
-    )
-  }
-  return `${lines.join("\n")}\n`
+function parseJsonEvidence(text) {
+  const parsed = JSON.parse(text)
+  const rows = jsonRows(parsed)
+  const metadata = Array.isArray(parsed) ? null : jsonMetadata(parsed.metadata)
+  return { metadata, results: rows.map((row) => normalizeResult(row)) }
 }
 
-function parseJsonResults(text) {
-  const parsed = JSON.parse(text)
+function jsonRows(parsed) {
   const rows = Array.isArray(parsed) ? parsed : parsed.results
   if (!Array.isArray(rows)) {
     throw new Error("benchmark JSON must be an array or contain a results array")
   }
-  return rows.map((row) => normalizeResult(row))
+  return rows
+}
+
+function jsonMetadata(value) {
+  if (value === undefined) {
+    return null
+  }
+  if (typeof value !== "object" || value === null) {
+    throw new Error("metadata must be an object")
+  }
+  return value
 }
 
 function parseMarkdownResults(text) {
@@ -150,8 +161,29 @@ function compareRows(key, baselineRow, currentRow) {
 
 function scenarioKey(label) {
   const normalized = label.toLowerCase()
+  if (normalized.includes("save()")) {
+    return "orm save single"
+  }
+  if (normalized.includes("insertmany") || normalized.includes("insert many")) {
+    return "orm insert many"
+  }
+  if (normalized.includes("savemany") || normalized.includes("save many")) {
+    return "orm save many"
+  }
+  if (normalized.includes("insert()")) {
+    return "orm insert"
+  }
+  if (normalized.includes("indexed")) {
+    return "orm indexed lookup"
+  }
   if (normalized.startsWith("orm local plaintext")) {
-    return "orm local plaintext"
+    return "orm indexed lookup"
+  }
+  if (normalized.includes("reopen checkpoint")) {
+    return "reopen"
+  }
+  if (normalized.includes("compaction")) {
+    return "compaction"
   }
   if (normalized.startsWith("local plaintext")) {
     return "local plaintext"
@@ -170,7 +202,7 @@ function siteScenarioKey(label) {
 }
 
 function headline(comparisons) {
-  const orm = comparisons.find((row) => row.key === "orm local plaintext")
+  const orm = comparisons.find((row) => row.key === "orm save single")
   const raw = comparisons.find((row) => row.key === "local plaintext")
   if (orm !== undefined && raw !== undefined) {
     const overhead = ratio(raw.current.writesPerSecond, orm.current.writesPerSecond)
@@ -180,7 +212,7 @@ function headline(comparisons) {
   if (localPlaintext === undefined) {
     return "Benchmark comparison generated"
   }
-  return `Local plaintext writes are ${formatRatio(localPlaintext.writeSpeedup)} of the previous documented run`
+  return `Local plaintext writes are ${formatRatio(localPlaintext.writeSpeedup)} of the previous runtime baseline`
 }
 
 function latencyChangePct(before, after) {
@@ -202,10 +234,6 @@ function ratio(after, before) {
     return null
   }
   return after / before
-}
-
-function formatPct(value) {
-  return value === null ? "n/a" : `${value >= 0 ? "+" : ""}${fixed(value)}%`
 }
 
 function formatRatio(value) {

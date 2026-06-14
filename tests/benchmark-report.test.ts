@@ -8,7 +8,9 @@ const execFileAsync = promisify(execFile)
 const ProbeSchema = z.object({
   comparisonCount: z.number(),
   headline: z.string(),
+  metadataRepeatCount: z.number(),
   markdownIncludesOrm: z.boolean(),
+  runtimeIncludesNode: z.boolean(),
   scenarioKeys: z.array(z.string()),
 })
 
@@ -21,8 +23,10 @@ describe("benchmark report parser", () => {
     expect(probe).toEqual({
       comparisonCount: 3,
       headline: "Raw engine is 3.00x of ORM writes/s (save() transaction overhead)",
+      metadataRepeatCount: 2,
       markdownIncludesOrm: true,
-      scenarioKeys: ["local-plaintext", "local-encrypted", "orm-local-plaintext"],
+      runtimeIncludesNode: true,
+      scenarioKeys: ["local-plaintext", "local-encrypted", "orm-save-single"],
     })
   })
 
@@ -47,6 +51,7 @@ async function runBenchmarkReportProbe(): Promise<z.infer<typeof ProbeSchema>> {
     import {
       buildBenchmarkEvidence,
       formatComparisonMarkdown,
+      parseBenchmarkEvidence,
       parseBenchmarkOutput,
     } from './scripts/benchmark-report.mjs'
 
@@ -55,46 +60,59 @@ async function runBenchmarkReportProbe(): Promise<z.infer<typeof ProbeSchema>> {
 | --- | ---: | ---: | ---: | ---: | ---: |
 | local plaintext throttled visible snapshots | 250 | 100 | 2500 | 5 | 20 |
 | local encrypted mutation log | 250 | 50 | 5000 | 4 | 10 |
-| orm local plaintext | 250 | 300 | 833.33 | 8 | 30 |
+| orm save() single transactions | 250 | 300 | 833.33 | 8 | 30 |
 \`)
-    const current = parseBenchmarkOutput(JSON.stringify([
-      {
-        joinMs: 4,
-        label: 'local plaintext throttled visible snapshots',
-        reopenMs: 16,
-        rows: 250,
-        writeMs: 90,
-        writesPerSecond: 3000,
+    const current = parseBenchmarkEvidence(JSON.stringify({
+      metadata: {
+        arch: 'arm64',
+        node: 'v-test',
+        platform: 'darwin',
+        repeatCount: 2,
+        warmupCount: 1,
       },
-      {
-        joinMs: 3,
-        label: 'local encrypted mutation log',
-        reopenMs: 9,
-        rows: 250,
-        writeMs: 45,
-        writesPerSecond: 5500,
-      },
-      {
-        joinMs: 7,
-        label: 'orm local plaintext',
-        reopenMs: 28,
-        rows: 250,
-        writeMs: 270,
-        writesPerSecond: 1000,
-      },
-    ]))
+      results: [
+        {
+          joinMs: 4,
+          label: 'local plaintext throttled visible snapshots',
+          reopenMs: 16,
+          rows: 250,
+          writeMs: 90,
+          writesPerSecond: 3000,
+        },
+        {
+          joinMs: 3,
+          label: 'local encrypted mutation log',
+          reopenMs: 9,
+          rows: 250,
+          writeMs: 45,
+          writesPerSecond: 5500,
+        },
+        {
+          joinMs: 7,
+          label: 'orm save() single transactions',
+          reopenMs: 28,
+          rows: 250,
+          writeMs: 270,
+          writesPerSecond: 1000,
+        },
+      ],
+    }))
     const evidence = buildBenchmarkEvidence({
       baseline,
       baselineLabel: 'previous',
       baselineSource: 'docs/BENCHMARKS.md',
-      current,
+      current: current.results,
       currentLabel: 'current',
+      currentMetadata: current.metadata,
       currentSource: '.gitdb/bench-current.json',
     })
+    const markdown = formatComparisonMarkdown(evidence)
     console.log(JSON.stringify({
       comparisonCount: evidence.comparisons.length,
       headline: evidence.headline,
-      markdownIncludesOrm: formatComparisonMarkdown(evidence).includes('orm local plaintext'),
+      metadataRepeatCount: evidence.current.metadata.repeatCount,
+      markdownIncludesOrm: markdown.includes('orm save() single transactions'),
+      runtimeIncludesNode: markdown.includes('Runtime: v-test on darwin/arm64; repeat=2, warmup=1'),
       scenarioKeys: evidence.scenarios.map((scenario) => scenario.key),
     }))
   `

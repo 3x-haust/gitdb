@@ -46,6 +46,7 @@ describe("benchmark evaluator", () => {
     // Then: the comparison command writes both machine and Markdown summaries.
     expect(command).toContain("GITDB_BENCH_OUTPUT=.gitdb/bench-current.json")
     expect(command).toContain("scripts/benchmark-compare.mjs")
+    expect(command).toContain("--baseline docs/BENCHMARK_BASELINE.json")
     expect(command).toContain("--output site/benchmark.json")
     expect(command).toContain("--markdown site/benchmark.md")
   })
@@ -96,7 +97,17 @@ describe("benchmark evaluator", () => {
       expect(result.code).toBe(0)
       expect(result.stdout).toContain("repeat count: 3")
       expect(result.stdout).toContain(
-        "checked scenarios: local-plaintext, local-encrypted, orm-local-plaintext",
+        [
+          "checked scenarios: local-plaintext",
+          "local-encrypted",
+          "orm-save-single",
+          "orm-insert",
+          "orm-insert-many",
+          "orm-save-many",
+          "orm-indexed-lookup",
+          "reopen",
+          "compaction",
+        ].join(", "),
       )
     } finally {
       await rm(root, { force: true, recursive: true })
@@ -115,7 +126,13 @@ describe("benchmark evaluator", () => {
           scenarios: [
             benchmarkRow("local plaintext throttled visible snapshots"),
             benchmarkRow("local encrypted mutation log"),
-            benchmarkRow("orm local plaintext"),
+            benchmarkRow("orm save() single transactions"),
+            benchmarkRow("orm insert() single transactions"),
+            benchmarkRow("orm insertMany bulk transaction"),
+            benchmarkRow("orm saveMany bulk transaction"),
+            benchmarkRow("orm indexed equality lookup"),
+            benchmarkRow("local plaintext reopen checkpoint"),
+            benchmarkRow("local plaintext compaction"),
           ],
         })}\n`,
         "utf8",
@@ -139,7 +156,13 @@ function completeBenchmarkEvidence() {
     results: [
       benchmarkRow("local plaintext throttled visible snapshots"),
       benchmarkRow("local encrypted mutation log"),
-      benchmarkRow("orm local plaintext"),
+      benchmarkRow("orm save() single transactions"),
+      benchmarkRow("orm insert() single transactions"),
+      benchmarkRow("orm insertMany bulk transaction"),
+      benchmarkRow("orm saveMany bulk transaction"),
+      benchmarkRow("orm indexed equality lookup"),
+      benchmarkRow("local plaintext reopen checkpoint"),
+      benchmarkRow("local plaintext compaction"),
     ],
   }
 }

@@ -1,4 +1,7 @@
 | Scenario | Previous writes/s | Current writes/s | Change | Write ms change | Join ms change |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| local plaintext throttled visible snapshots | 173.14 | 1703.61 | +883.95% | +89.84% | +85.19% |
-| local encrypted mutation log | 328.09 | 1066.70 | +225.12% | +69.24% | +72.65% |
+| local plaintext transaction batch | 173.14 | 159.26 | -8.02% | -8.72% | +73.40% |
+| local encrypted transaction batch | 328.09 | 120.94 | -63.14% | -171.28% | +83.92% |
+| orm indexed equality lookup | 46.49 | 178.02 | +282.91% | +73.88% | +91.82% |
+
+Runtime: v24.11.0 on darwin/arm64; repeat=1, warmup=0

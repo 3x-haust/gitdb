@@ -21,15 +21,21 @@ export function result(label, rowCount, writeMs, joinMs, reopenMs) {
 
 export function scenarioKey(label) {
   const normalized = label.toLowerCase()
+  if (normalized.includes("savemany") || normalized.includes("save many")) return "orm-save-many"
+  if (normalized.includes("save()")) return "orm-save-single"
+  if (normalized.includes("insertmany") || normalized.includes("insert many"))
+    return "orm-insert-many"
+  if (normalized.includes("insert()")) return "orm-insert"
+  if (normalized.includes("indexed")) return "orm-indexed-lookup"
   if (normalized.includes("compaction")) return "compaction"
-  if (normalized.startsWith("orm local plaintext")) return "orm-local-plaintext"
+  if (normalized.includes("reopen checkpoint")) return "reopen"
   if (normalized.startsWith("local plaintext")) return "local-plaintext"
   if (normalized.startsWith("local encrypted")) return "local-encrypted"
   if (normalized.startsWith("github plaintext")) return "github-plaintext"
   return normalized.replaceAll(/\s+/g, "-")
 }
 
-export function formatMarkdown(items) {
+export function formatMarkdown(items, metadata) {
   const lines = [
     "| Scenario | Rows | Write ms | Writes/s | Query ms | Reopen ms |",
     "| --- | ---: | ---: | ---: | ---: | ---: |",
@@ -37,6 +43,12 @@ export function formatMarkdown(items) {
   for (const item of items) {
     lines.push(
       `| ${item.label} | ${item.rows} | ${fixed(item.writeMs)} | ${fixed(item.writesPerSecond)} | ${fixed(item.joinMs)} | ${fixed(item.reopenMs)} |`,
+    )
+  }
+  if (metadata !== undefined) {
+    lines.push("")
+    lines.push(
+      `Runtime: ${metadata.node} on ${metadata.platform}/${metadata.arch}; repeat=${metadata.repeatCount}, warmup=${metadata.warmupCount}`,
     )
   }
   return `${lines.join("\n")}\n`

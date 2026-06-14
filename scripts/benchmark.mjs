@@ -1,248 +1,109 @@
-import { mkdtemp, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { createAesGcmCipher } from "../dist/src/crypto/aes-gcm.js"
-import { GitHubPlaintextStore } from "../dist/src/github/github-plaintext-store.js"
-import { createGitDbDataSource, defineEntity } from "../dist/src/orm/index.js"
-import { GitDbEngine } from "../dist/src/sql/engine.js"
-import { LocalEncryptedStore } from "../dist/src/storage/local-encrypted-store.js"
-import { LocalPlaintextStore } from "../dist/src/storage/local-plaintext-store.js"
+import { arch, cpus, platform, release } from "node:os"
 import {
-  formatMarkdown,
-  numberEnv,
-  requiredEnv,
-  result,
-  scenarioKey,
-  time,
-  writeJson,
-} from "./benchmark-utils.mjs"
-
-const Team = defineEntity({
-  columns: { id: "STRING", name: "STRING" },
-  primaryKey: "id",
-  tableName: "teams",
-})
-
-const Person = defineEntity({
-  columns: { id: "STRING", name: "STRING", team_id: "STRING" },
-  primaryKey: "id",
-  tableName: "people",
-})
+  benchCompaction,
+  benchEngine,
+  benchGitHubPlaintext,
+  benchOrmIndexedLookup,
+  benchOrmInsertMany,
+  benchOrmInsertSingle,
+  benchOrmSaveMany,
+  benchOrmSaveSingle,
+  benchReopen,
+} from "./benchmark-scenarios.mjs"
+import { formatMarkdown, numberEnv, result, scenarioKey, writeJson } from "./benchmark-utils.mjs"
 
 const args = new Set(process.argv.slice(2))
 const rows = numberEnv("GITDB_BENCH_ROWS", 250)
 const githubRows = numberEnv("GITDB_BENCH_GITHUB_ROWS", 8)
-const results = []
+const repeatCount = numberEnv("GITDB_BENCH_REPEAT", 1)
+const warmupCount = numberEnv("GITDB_BENCH_WARMUP", 0)
+const snapshotPolicy = { mode: "interval", mutations: 100 }
 
-results.push(
-  await benchEngine({
-    label: "local plaintext throttled visible snapshots",
-    rows,
-    snapshotPolicy: { mode: "interval", mutations: 100 },
-    store: (root) => new LocalPlaintextStore({ root }),
-  }),
-)
-results.push(
-  await benchEngine({
-    label: "local encrypted mutation log",
-    rows,
-    store: (root) =>
-      new LocalEncryptedStore({
-        cipher: createAesGcmCipher(Buffer.alloc(32, 7).toString("base64url")),
-        root,
-      }),
-  }),
-)
-results.push(
-  await benchOrm({
-    label: "orm local plaintext",
-    rows,
-    snapshotPolicy: { mode: "interval", mutations: 100 },
-    store: (root) => new LocalPlaintextStore({ root }),
-  }),
-)
-results.push(
-  await benchCompaction({
-    label: "local plaintext compaction",
-    rows,
-    snapshotPolicy: { mode: "interval", mutations: 100 },
-    store: (root) => new LocalPlaintextStore({ root }),
-  }),
-)
+const localScenarios = [
+  () => benchEngine({ rows, snapshotPolicy }),
+  () => benchEngine({ encrypted: true, rows }),
+  () => benchOrmSaveSingle({ rows, snapshotPolicy }),
+  () => benchOrmInsertSingle({ rows, snapshotPolicy }),
+  () => benchOrmInsertMany({ rows, snapshotPolicy }),
+  () => benchOrmSaveMany({ rows, snapshotPolicy }),
+  () => benchOrmIndexedLookup({ rows, snapshotPolicy }),
+  () => benchReopen({ rows, snapshotPolicy }),
+  () => benchCompaction({ rows, snapshotPolicy }),
+]
+
+const results = await runBenchmarkPlan(localScenarios)
 
 if (args.has("--github")) {
   results.push(await benchGitHubPlaintext(githubRows))
 }
 
+const evidence = {
+  metadata: benchmarkMetadata(),
+  results,
+}
+
 if (process.env.GITDB_BENCH_OUTPUT !== undefined) {
-  await writeJson(process.env.GITDB_BENCH_OUTPUT, results)
+  await writeJson(process.env.GITDB_BENCH_OUTPUT, evidence)
 }
 
 if (process.env.GITDB_SITE_OUTPUT !== undefined) {
   await writeJson(process.env.GITDB_SITE_OUTPUT, {
-    generatedAt: new Date().toISOString(),
-    scenarios: results.map((r) => ({ ...r, key: scenarioKey(r.label) })),
+    generatedAt: evidence.metadata.generatedAt,
+    metadata: evidence.metadata,
+    scenarios: results.map((row) => ({ ...row, key: scenarioKey(row.label) })),
   })
 }
 
 process.stdout.write(
-  args.has("--json") ? `${JSON.stringify(results, null, 2)}\n` : formatMarkdown(results),
+  args.has("--json")
+    ? `${JSON.stringify(evidence, null, 2)}\n`
+    : formatMarkdown(results, evidence.metadata),
 )
 
-async function benchEngine(options) {
-  const root = await mkdtemp(join(tmpdir(), "gitdb-bench-"))
-  try {
-    const engine = await GitDbEngine.open({
-      snapshotPolicy: options.snapshotPolicy,
-      store: options.store(root),
-    })
-    await createTables(engine)
-    const writeMs = await time(async () => {
-      await insertRows(engine, options.rows)
-    })
-    const joinMs = await time(async () => {
-      await assertJoin(engine, options.rows)
-    })
-    const reopenMs = await time(async () => {
-      const reopened = await GitDbEngine.open({
-        snapshotPolicy: options.snapshotPolicy,
-        store: options.store(root),
-      })
-      await assertJoin(reopened, options.rows)
-    })
-    return result(options.label, options.rows, writeMs, joinMs, reopenMs)
-  } finally {
-    await rm(root, { force: true, recursive: true })
-  }
-}
-
-async function benchOrm(options) {
-  const root = await mkdtemp(join(tmpdir(), "gitdb-orm-bench-"))
-  try {
-    const dataSource = await createGitDbDataSource({
-      entities: [Team, Person],
-      snapshotPolicy: options.snapshotPolicy,
-      store: options.store(root),
-      synchronize: true,
-    })
-    const teams = dataSource.getRepository(Team)
-    const people = dataSource.getRepository(Person)
-    for (let i = 0; i < 10; i += 1) {
-      await teams.save({ id: `t${i}`, name: `Team ${i}` })
+async function runBenchmarkPlan(scenarios) {
+  const rows = []
+  for (const scenario of scenarios) {
+    for (let index = 0; index < warmupCount; index += 1) {
+      await scenario()
     }
-    const writeMs = await time(async () => {
-      for (let i = 0; i < options.rows; i += 1) {
-        await people.save({ id: `p${i}`, name: `Person ${i}`, team_id: `t${i % 10}` })
-      }
-    })
-    const joinMs = await time(async () => {
-      const result = await people.find({ where: { team_id: "t1" } })
-      if (result.length === 0 || result.some((row) => row.team_id !== "t1")) {
-        throw new Error("indexed lookup returned unexpected rows")
-      }
-    })
-    const reopenMs = await time(async () => {
-      const reopened = await createGitDbDataSource({
-        entities: [Team, Person],
-        snapshotPolicy: options.snapshotPolicy,
-        store: options.store(root),
-        synchronize: false,
-      })
-      const rows = await reopened.query(
-        "SELECT people.name AS person, teams.name AS team FROM people JOIN teams ON people.team_id = teams.id ORDER BY people.name",
-      )
-      if (rows.length !== options.rows) {
-        throw new Error(`expected ${options.rows} joined rows, got ${rows.length}`)
-      }
-    })
-    return result(`${options.label} indexed lookup`, options.rows, writeMs, joinMs, reopenMs)
-  } finally {
-    await rm(root, { force: true, recursive: true })
+    rows.push(averageResults(await repeatScenario(scenario)))
   }
+  return rows
 }
 
-async function benchCompaction(options) {
-  const root = await mkdtemp(join(tmpdir(), "gitdb-compaction-bench-"))
-  try {
-    const engine = await GitDbEngine.open({
-      snapshotPolicy: options.snapshotPolicy,
-      store: options.store(root),
-    })
-    await createTables(engine)
-    await insertRows(engine, options.rows)
-    const compactMs = await time(async () => {
-      const compacted = await engine.compact()
-      if (compacted.manifest.logSegments.length !== 0) {
-        throw new Error("expected compaction to clear manifest log segments")
-      }
-    })
-    const queryMs = await time(async () => {
-      await assertJoin(engine, options.rows)
-    })
-    const reopenMs = await time(async () => {
-      const reopened = await GitDbEngine.open({
-        snapshotPolicy: options.snapshotPolicy,
-        store: options.store(root),
-      })
-      await assertJoin(reopened, options.rows)
-    })
-    return result(options.label, options.rows, compactMs, queryMs, reopenMs)
-  } finally {
-    await rm(root, { force: true, recursive: true })
+async function repeatScenario(scenario) {
+  const rows = []
+  for (let index = 0; index < repeatCount; index += 1) {
+    rows.push(await scenario())
   }
+  return rows
 }
 
-async function benchGitHubPlaintext(rowCount) {
-  const token = requiredEnv("GITDB_GITHUB_TOKEN")
-  const owner = requiredEnv("GITDB_GITHUB_OWNER")
-  const repo = requiredEnv("GITDB_GITHUB_REPO")
-  const branch = process.env.GITDB_GITHUB_BRANCH ?? "main"
-  const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-")
-  const prefix = process.env.GITDB_BENCH_GITHUB_PREFIX ?? `gitdb/bench-${stamp}`
-  const store = new GitHubPlaintextStore({ branch, owner, prefix, repo, token })
-  const engine = await GitDbEngine.open({ store })
-  await createTables(engine)
-  const writeMs = await time(async () => {
-    await insertRows(engine, rowCount)
-  })
-  const joinMs = await time(async () => {
-    await assertJoin(engine, rowCount)
-  })
-  const reopenMs = await time(async () => {
-    const reopened = await GitDbEngine.open({ store })
-    await assertJoin(reopened, rowCount)
-  })
-  return result(`github plaintext tree commits (${prefix})`, rowCount, writeMs, joinMs, reopenMs)
+function averageResults(rows) {
+  const first = rows[0]
+  if (first === undefined) {
+    throw new Error("repeat count must produce at least one benchmark row")
+  }
+  const averagedWriteMs = average(rows.map((row) => row.writeMs))
+  const averagedJoinMs = average(rows.map((row) => row.joinMs))
+  const averagedReopenMs = average(rows.map((row) => row.reopenMs))
+  return result(first.label, first.rows, averagedWriteMs, averagedJoinMs, averagedReopenMs)
 }
 
-async function createTables(target) {
-  await execute(target, "CREATE TABLE teams (id STRING, name STRING)")
-  await execute(target, "CREATE TABLE people (id STRING, name STRING, team_id STRING)")
-  for (let i = 0; i < 10; i += 1) {
-    await execute(target, `INSERT INTO teams VALUES ('t${i}', 'Team ${i}')`)
-  }
+function average(values) {
+  return values.reduce((sum, value) => sum + value, 0) / values.length
 }
 
-async function insertRows(target, rowCount) {
-  for (let i = 0; i < rowCount; i += 1) {
-    await execute(target, `INSERT INTO people VALUES ('p${i}', 'Person ${i}', 't${i % 10}')`)
+function benchmarkMetadata() {
+  return {
+    arch: arch(),
+    cpu: cpus()[0]?.model ?? "unknown",
+    generatedAt: new Date().toISOString(),
+    node: process.version,
+    platform: platform(),
+    release: release(),
+    repeatCount,
+    rows,
+    warmupCount,
   }
-}
-
-async function assertJoin(target, rowCount) {
-  const response = await execute(
-    target,
-    "SELECT people.name AS person, teams.name AS team FROM people JOIN teams ON people.team_id = teams.id ORDER BY people.name",
-  )
-  const count = Array.isArray(response.rows) ? response.rows.length : response.rowCount
-  if (count !== rowCount) {
-    throw new Error(`expected ${rowCount} joined rows, got ${count}`)
-  }
-}
-
-async function execute(target, sql) {
-  if ("execute" in target) {
-    return await target.execute(sql)
-  }
-  return await target.query(sql)
 }
