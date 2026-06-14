@@ -53,6 +53,7 @@ export type GitDbCommitResult = {
 }
 
 export type GitDbLockInput = {
+  readonly heartbeatMs?: number
   readonly staleAfterMs?: number
   readonly timeoutMs?: number
 }

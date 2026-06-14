@@ -40,6 +40,7 @@ writer, 성숙한 secondary index가 필요한 워크로드에는 아직 적합�
 | SQL engine | `CREATE TABLE`, `INSERT`, `DELETE`, `SELECT`, join, grouping, ordering, aggregate |
 | Storage | local encrypted, local plaintext, GitHub encrypted, GitHub plaintext |
 | Durability | manifest-gated mutation log replay와 visible snapshot checkpoint |
+| Concurrency | local single-writer, multiple readers, stale lock recovery, distributed OLTP 아님 |
 | CLI | `gitdb keygen`, `gitdb query`, `gitdb check` |
 | Example | `examples/local-runtime`의 first-party local runtime 예제 |
 | Package | npm exports, bin, pack dry-run, publish dry-run 설정 |
@@ -224,17 +225,19 @@ GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
 | orm local plaintext | 250 | 5377.34 | 46.49 | 1.30 | 136.29 |
 
 해석: raw local execution은 demo와 저빈도 프로젝트 데이터에 충분히 빠릅니다.
-Repository `save()`는 row마다 작은 transaction을 쓰기 때문에 안전하지만 아직
-느립니다. 다음 성능 작업은 batch repository write, page-level snapshot, index,
-log compaction, batched Git sync입니다.
+Repository `save()`는 row마다 작은 transaction을 씁니다. bulk write는
+`insertMany()`나 `saveMany()`를 쓰고, 다음 성능 작업은 page-level snapshot,
+runtime index, log compaction, batched Git sync입니다.
 
 자세한 내용은 [BENCHMARKS.md](BENCHMARKS.md)를 참고하세요.
 
 ## 현재 한계
 
 - SQL 지원 범위는 현재 실행 가능한 subset으로 제한됩니다.
-- Repository `save()`는 bulk insert에 최적화되어 있지 않습니다.
-- Multi-process writer는 remote state로 보호하지만 아직 높은 동시성의 OLTP DB는 아닙니다.
+- Single-row `save()`는 bulk path가 아닙니다. Repository batch write는
+  `insertMany()`나 `saveMany()`를 사용합니다.
+- Local multi-process write는 single-writer, multiple readers, stale lock
+  recovery를 지원합니다. Distributed OLTP는 아닙니다.
 - GitHub Contents API mode는 demo와 correctness test용이지 production write throughput용이 아닙니다.
 - Public plaintext mode는 private mode가 아닙니다.
 

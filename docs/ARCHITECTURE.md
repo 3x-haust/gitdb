@@ -9,7 +9,8 @@ execution and write ordering stay local.
 ### First-Party API
 
 `createGitDbDataSource` opens a runtime over a selected store. `defineEntity`
-declares table metadata, and `GitDbRepository` provides `save`, `find`,
+declares table metadata, including equality-only secondary index metadata, and
+`GitDbRepository` provides `save`, `insert`, `insertMany`, `saveMany`, `find`,
 `findOne`, and `delete`.
 
 The API intentionally mirrors familiar `DataSource` and repository shapes while
@@ -61,12 +62,16 @@ again.
 
 ## Transaction Model
 
-GitDB currently provides a single-process write queue. It prevents in-process
-write interleaving and makes commit order explicit.
+GitDB provides an in-process write queue and local writer locks. The queue
+prevents in-process write interleaving; local stores also create a `writer.lock`
+file with owner pid, hostname, creation time, and heartbeat timestamp.
 
-The current model does not claim mature distributed concurrency. Multi-process
-writers still need stronger remote locking or compare-and-swap semantics before
-GitDB can be treated as a high-concurrency OLTP system.
+The supported local concurrency tier is single-writer with multiple readers.
+Read-only `SELECT` does not take the writer lock. A second writer receives a
+typed lock timeout, and a stale lock older than its ttl can be recovered. This is
+not distributed OLTP: multi-host writers still need stronger remote locking or
+compare-and-swap semantics before GitDB can be treated as a high-concurrency
+database.
 
 ## Snapshot Policy
 

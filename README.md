@@ -40,6 +40,7 @@ distributed writers, or workloads that require mature secondary indexes today.
 | SQL engine | `CREATE TABLE`, `INSERT`, `DELETE`, `SELECT`, joins, grouping, ordering, and aggregates |
 | Storage | Local encrypted, local plaintext, GitHub encrypted, and GitHub plaintext stores |
 | Durability | Manifest-gated mutation log replay with visible snapshot checkpoints |
+| Concurrency | Local single-writer with multiple readers, stale lock recovery, not distributed OLTP |
 | CLI | `gitdb keygen`, `gitdb query`, and `gitdb check` |
 | Example | First-party local runtime example under `examples/local-runtime` |
 | Package | npm-ready metadata, exports, bin, pack dry-run, and publish dry-run scripts |
@@ -246,10 +247,10 @@ Latest measured run:
 | orm local plaintext | 250 | 5377.34 | 46.49 | 1.30 | 136.29 |
 
 Interpretation: raw local execution is already usable for examples, demos, and
-low-frequency project data. Repository `save()` is intentionally safer but much
-slower today because every row is written through a small transaction. The next
-performance work is storage-shaped: batch repository writes, add page-level
-snapshots, add indexes, compact logs, and sync Git commits in batches.
+low-frequency project data. Repository `save()` still writes one row at a time;
+new bulk paths should use `insertMany()` or `saveMany()`. The next performance
+work is storage-shaped: add page-level snapshots, add runtime indexes, compact
+logs, and sync Git commits in batches.
 
 See [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
@@ -271,9 +272,10 @@ storage versions.
 ## Current Limitations
 
 - SQL support is intentionally limited to the subset GitDB currently executes.
-- Repository `save()` is not optimized for bulk inserts yet.
-- Multi-process writers are guarded by remote state, but this is not yet a
-  high-concurrency OLTP database.
+- Single-row `save()` is not the bulk path; use `insertMany()` or `saveMany()`
+  for repository batch writes.
+- Local multi-process writes are single-writer with stale lock recovery and
+  multiple readers. This is not distributed OLTP.
 - GitHub Contents API mode is useful for demos and correctness testing, not
   production write throughput.
 - Public plaintext mode is intentionally not private.
