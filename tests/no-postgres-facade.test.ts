@@ -177,11 +177,13 @@ describe("PostgreSQL facade removal", () => {
     // When/Then: both examples use fetch/Web Crypto stores instead of Node-only Octokit stores.
     expect(plaintext).toContain("../../dist/src/browser.js")
     expect(plaintext).toContain("GitHubFetchPlaintextStore")
-    expect(plaintext).not.toMatch(/Octokit|GitHubPlaintextStore/)
+    expect(plaintext).not.toMatch(/Octokit|GitHubPlaintextStore|\bfetch\(|githubContentsUrl/)
     expect(encrypted).toContain("../../dist/src/browser.js")
     expect(encrypted).toContain("GitHubFetchEncryptedStore")
     expect(encrypted).toContain("createWebAesGcmCipher")
-    expect(encrypted).not.toMatch(/Octokit|GitHubEncryptedStore|createAesGcmCipher/)
+    expect(encrypted).not.toMatch(
+      /Octokit|GitHubEncryptedStore|createAesGcmCipher|\bfetch\(|githubContentsUrl/,
+    )
   })
 
   it("removes stale generated-example paths from tool config", async () => {

@@ -1,118 +1,95 @@
-import { benchmarkLabels, benchmarkModes, content, languages, operationLabels } from "./content.js"
-
-const DEFAULT_LANGUAGE = "en"
-const STORAGE_KEY = "gitdb-language"
-
-let activeLanguage = resolveInitialLanguage()
-let benchmarkData = {
-  comparisons: [],
-  current: { metadata: null },
-  scenarios: [],
+const scenarioLabels = {
+  compaction: "로그 정리",
+  "github-encrypted": "GitHub 암호화 저장",
+  "github-plaintext": "GitHub 비암호화 저장",
+  "local-encrypted": "로컬 암호화 저장",
+  "local-plaintext": "로컬 비암호화 저장",
+  reopen: "다시 열기",
+  "table-indexed-lookup": "index 조회",
+  "table-insert": "insert single",
+  "table-insert-many": "insertMany batch",
+  "table-upsert-many": "upsertMany batch",
+  "table-upsert-single": "upsert single",
 }
 
-bindLanguageSwitch()
-applyLanguage()
-benchmarkData = await loadBenchmark()
-render(benchmarkData)
+const modeLabels = {
+  encrypted: "암호화",
+  "github encrypted": "GitHub 암호화",
+  "github plaintext": "GitHub 비암호화",
+  plaintext: "비암호화",
+}
+
+const operationLabels = {
+  "encrypted-delete-filter": "한 팀의 데이터 삭제",
+  "encrypted-insert-batch": "한 번에 데이터 넣기",
+  "encrypted-join": "사람과 팀 join",
+  "encrypted-select-filter": "한 팀의 데이터 조회",
+  "github encrypted-delete-filter": "GitHub에서 한 팀의 데이터 삭제",
+  "github encrypted-insert-batch": "GitHub에 데이터 넣기",
+  "github encrypted-join": "GitHub에서 읽은 뒤 join",
+  "github encrypted-select-filter": "GitHub에서 한 팀의 데이터 조회",
+  "github plaintext-delete-filter": "GitHub에서 한 팀의 데이터 삭제",
+  "github plaintext-insert-batch": "GitHub에 데이터 넣기",
+  "github plaintext-join": "GitHub에서 읽은 뒤 join",
+  "github plaintext-select-filter": "GitHub에서 한 팀의 데이터 조회",
+  "plaintext-delete-filter": "한 팀의 데이터 삭제",
+  "plaintext-insert-batch": "한 번에 데이터 넣기",
+  "plaintext-join": "사람과 팀 join",
+  "plaintext-select-filter": "한 팀의 데이터 조회",
+}
+
+const benchmark = await loadBenchmark()
+renderBenchmark(benchmark)
 
 async function loadBenchmark() {
   try {
     const response = await fetch("./benchmark.json", { cache: "no-store" })
     if (!response.ok) {
-      return benchmarkData
+      return emptyBenchmark()
     }
     return await response.json()
   } catch (error) {
-    console.warn("Benchmark evidence unavailable", error)
-    return benchmarkData
+    console.warn("benchmark evidence unavailable", error)
+    return emptyBenchmark()
   }
 }
 
-function bindLanguageSwitch() {
-  for (const button of document.querySelectorAll("[data-language-option]")) {
-    button.addEventListener("click", () => {
-      const language = button.getAttribute("data-language-option")
-      if (isLanguage(language)) {
-        setLanguage(language)
-      }
-    })
-  }
+function emptyBenchmark() {
+  return { current: { metadata: null }, operations: [], scenarios: [] }
 }
 
-function setLanguage(language) {
-  activeLanguage = language
-  storeLanguage(language)
-  const url = new URL(window.location.href)
-  url.searchParams.set("lang", language)
-  window.history.replaceState(null, "", url)
-  applyLanguage()
-  render(benchmarkData)
-}
-
-function applyLanguage() {
-  const pageContent = activeContent()
-  document.documentElement.lang = activeLanguage
-  document.title = pageContent.title
-  document.documentElement.style.setProperty(
-    "--matrix-boundary-label",
-    JSON.stringify(pageContent.matrixBoundaryLabel),
-  )
-  document.documentElement.style.setProperty(
-    "--matrix-guarantee-label",
-    JSON.stringify(pageContent.matrixGuaranteeLabel),
-  )
-
-  const description = document.getElementById("meta-description")
-  if (description !== null) {
-    description.setAttribute("content", pageContent.description)
-  }
-
-  for (const element of document.querySelectorAll("[data-i18n]")) {
-    const key = element.getAttribute("data-i18n")
-    const value = key === null ? undefined : pageContent.copy[key]
-    if (value !== undefined) {
-      element.textContent = value
-    }
-  }
-
-  for (const element of document.querySelectorAll("[data-i18n-aria-label]")) {
-    const key = element.getAttribute("data-i18n-aria-label")
-    const value = key === null ? undefined : pageContent.copy[key]
-    if (value !== undefined) {
-      element.setAttribute("aria-label", value)
-    }
-  }
-
-  for (const button of document.querySelectorAll("[data-language-option]")) {
-    button.setAttribute(
-      "aria-pressed",
-      String(button.getAttribute("data-language-option") === activeLanguage),
-    )
-  }
-}
-
-function render(data) {
-  const scenarios = data.scenarios ?? []
-  const comparisons = data.comparisons ?? []
-  const local = findScenario(scenarios, "local-plaintext")
-  const githubPlaintext = findScenario(scenarios, "github-plaintext")
-  const upsertSingle = findScenario(scenarios, "table-upsert-single")
-  const insertMany = findScenario(scenarios, "table-insert-many")
-  const indexed = findScenario(scenarios, "table-indexed-lookup")
-  setText("hero-raw-wps", formatNumber(githubPlaintext?.writesPerSecond ?? local?.writesPerSecond))
-  setText(
-    "hero-bulk-delta",
-    formatRatio(insertMany?.writesPerSecond, upsertSingle?.writesPerSecond),
-  )
-  setText(
-    "hero-index-ms",
-    indexed?.joinMs === undefined ? "n/a" : `${formatNumber(indexed.joinMs)} ms`,
-  )
-  setText("benchmark-meta", metadataText(data.current?.metadata))
-  renderOperations(data.operations ?? [])
-  renderComparisons(comparisons, scenarios)
-  renderRows(scenarios)
+function renderBenchmark(data) {
+  const scenarios = Array.isArray(data.scenarios) ? data.scenarios : []
+  const operations = Array.isArray(data.operations) ? data.operations : []
+  renderHeroMetrics(scenarios)
+  renderMetadata(data.current?.metadata)
+  renderOperations(operations)
+  renderScenarios(scenarios)
   renderBars(scenarios)
+}
+
+function renderHeroMetrics(scenarios) {
+  const github = findScenario(scenarios, "github-plaintext")
+  const upsert = findScenario(scenarios, "table-upsert-single")
+  const batch = findScenario(scenarios, "table-insert-many")
+  const indexed = findScenario(scenarios, "table-indexed-lookup")
+  setText("hero-github-writes", formatNumber(github?.writesPerSecond))
+  setText("hero-bulk-ratio", formatRatio(batch?.writesPerSecond, upsert?.writesPerSecond))
+  setText("hero-index-ms", formatMs(indexed?.joinMs))
+}
+
+function renderMetadata(metadata) {
+  if (metadata === null || metadata === undefined) {
+    setText("benchmark-meta", "벤치마크 데이터를 불러오지 못했습니다.")
+    return
+  }
+  const localRows = metadata.rows ?? "n/a"
+  const githubRows = metadata.githubRows ?? "n/a"
+  const runtime = [metadata.node, metadata.platform, metadata.arch].filter(Boolean).join(", ")
+  setText(
+    "benchmark-meta",
+    `Local ${localRows} rows, live GitHub ${githubRows} rows, ${runtime}, 반복 ${metadata.repeatCount ?? "n/a"}.`,
+  )
 }
 
 function renderOperations(operations) {
@@ -122,200 +99,123 @@ function renderOperations(operations) {
   }
   target.replaceChildren()
   if (operations.length === 0) {
-    const row = document.createElement("tr")
-    row.append(tableCell(activeContent().benchmarkPending, "left"))
-    row.append(tableCell("n/a"))
-    row.append(tableCell("n/a"))
-    row.append(tableCell("n/a"))
-    row.append(tableCell("n/a"))
-    target.append(row)
+    target.append(emptyRow("작업별 벤치마크를 불러오는 중입니다.", 5))
     return
   }
-  for (const item of operations) {
+  for (const operation of operations) {
     const row = document.createElement("tr")
-    row.append(tableCell(operationModeLabel(item), "left"))
-    row.append(tableCell(operationLabel(item), "left"))
-    row.append(tableCell(rowCountLabel(item.rows)))
-    row.append(tableCell(rowCountLabel(item.resultRows)))
-    row.append(tableCell(`${formatNumber(item.timeMs)} ms`))
+    row.append(cell(modeLabels[operation.mode] ?? operation.mode, "left"))
+    row.append(cell(operationLabels[operation.key] ?? operation.operation, "left"))
+    row.append(cell(rowCount(operation.rows)))
+    row.append(cell(rowCount(operation.resultRows)))
+    row.append(cell(formatMs(operation.timeMs)))
     target.append(row)
   }
 }
 
-function renderComparisons(comparisons, scenarios) {
-  const target = document.getElementById("comparison-grid")
-  if (target === null) {
-    return
-  }
-  target.replaceChildren()
-  for (const item of comparisons.slice(0, 3)) {
-    const node = document.createElement("article")
-    node.className = "comparison"
-    node.append(smallText(comparisonLabel(item, scenarios)))
-    node.append(strongText(formatPercent(item.writesPerSecondChangePct)))
-    node.append(smallText(previousBenchmarkText(item.baseline?.writesPerSecond)))
-    target.append(node)
-  }
-}
-
-function renderRows(scenarios) {
-  const target = document.getElementById("benchmark-rows")
+function renderScenarios(scenarios) {
+  const target = document.getElementById("scenario-rows")
   if (target === null) {
     return
   }
   target.replaceChildren()
   if (scenarios.length === 0) {
-    const row = document.createElement("tr")
-    row.append(tableCell(activeContent().benchmarkPending, "left"))
-    row.append(tableCell("n/a"))
-    row.append(tableCell("n/a"))
-    row.append(tableCell("n/a"))
-    row.append(tableCell("n/a"))
-    target.append(row)
+    target.append(emptyRow("시나리오별 벤치마크를 불러오는 중입니다.", 5))
     return
   }
-  for (const item of scenarios) {
+  for (const scenario of scenarios) {
     const row = document.createElement("tr")
-    row.append(tableCell(scenarioLabel(item), "left"))
-    row.append(tableCell(formatNumber(item.writesPerSecond)))
-    row.append(tableCell(`${formatNumber(item.writeMs)} ms`))
-    row.append(tableCell(`${formatNumber(item.joinMs)} ms`))
-    row.append(tableCell(`${formatNumber(item.reopenMs)} ms`))
+    row.append(cell(scenarioLabels[scenario.key] ?? scenario.label, "left"))
+    row.append(cell(`${formatNumber(scenario.writesPerSecond)} w/s`))
+    row.append(cell(formatMs(scenario.writeMs)))
+    row.append(cell(formatMs(scenario.joinMs)))
+    row.append(cell(formatMs(scenario.reopenMs)))
     target.append(row)
   }
 }
 
 function renderBars(scenarios) {
-  const target = document.getElementById("chart-bars")
+  const target = document.getElementById("scenario-bars")
   if (target === null) {
     return
   }
   target.replaceChildren()
   const max = scenarios.reduce(
-    (value, scenario) => Math.max(value, scenario.writesPerSecond ?? 0),
+    (current, scenario) => Math.max(current, scenario.writesPerSecond),
     0,
   )
   if (max === 0) {
-    target.append(smallText(activeContent().benchmarkPending))
+    target.append(textNode("처리량 데이터를 불러오는 중입니다."))
     return
   }
-  for (const item of scenarios) {
-    target.append(barRow(item, max))
+  for (const scenario of scenarios) {
+    const row = document.createElement("div")
+    const label = document.createElement("div")
+    const track = document.createElement("div")
+    const bar = document.createElement("div")
+    label.className = "bar-label"
+    track.className = "bar-track"
+    bar.className = `bar ${barTone(scenario.key)}`
+    bar.style.width = `${Math.max(4, (scenario.writesPerSecond / max) * 100)}%`
+    label.append(textNode(scenarioLabels[scenario.key] ?? scenario.label))
+    label.append(textNode(`${formatNumber(scenario.writesPerSecond)} w/s`))
+    track.append(bar)
+    row.append(label)
+    row.append(track)
+    target.append(row)
   }
-}
-
-function barRow(item, max) {
-  const row = document.createElement("div")
-  row.className = "bar-row"
-
-  const label = document.createElement("div")
-  label.className = "bar-label"
-  label.append(smallText(scenarioLabel(item)))
-  label.append(smallText(`${formatNumber(item.writesPerSecond)} w/s`))
-
-  const track = document.createElement("div")
-  track.className = "bar-track"
-  track.append(bar(item.key, item.writesPerSecond, max))
-
-  row.append(label)
-  row.append(track)
-  return row
-}
-
-function bar(key, value, max) {
-  const element = document.createElement("div")
-  element.className = `bar ${barTone(key)}`
-  element.style.width = `${Math.max(4, (value / max) * 100)}%`
-  return element
 }
 
 function barTone(key) {
-  if (key === "table-insert-many" || key === "table-indexed-lookup") {
-    return "accent"
+  if (key === "compaction" || key === "table-indexed-lookup") {
+    return "fast"
   }
-  if (key === "table-upsert-single" || key === "table-insert") {
+  if (key === "github-plaintext" || key === "github-encrypted" || key === "table-upsert-single") {
     return "slow"
   }
-  return "current"
-}
-
-function tableCell(value, align = "right") {
-  const cell = document.createElement("td")
-  cell.textContent = value
-  if (align === "left") {
-    cell.style.textAlign = "left"
-  }
-  return cell
-}
-
-function smallText(value) {
-  const element = document.createElement("span")
-  element.textContent = value
-  return element
-}
-
-function strongText(value) {
-  const element = document.createElement("strong")
-  element.textContent = value
-  return element
-}
-
-function setText(id, value) {
-  const element = document.getElementById(id)
-  if (element !== null) {
-    element.textContent = value
-  }
+  return ""
 }
 
 function findScenario(scenarios, key) {
   return scenarios.find((scenario) => scenario.key === key)
 }
 
-function comparisonLabel(item, scenarios) {
-  const scenario = scenarios.find((candidate) => candidate.label === item.scenario)
-  return scenario === undefined ? item.scenario : scenarioLabel(scenario)
-}
-
-function scenarioLabel(item) {
-  return benchmarkLabels[activeLanguage]?.[item.key] ?? item.label
-}
-
-function operationModeLabel(item) {
-  return benchmarkModes[activeLanguage]?.[item.mode] ?? item.mode
-}
-
-function operationLabel(item) {
-  return operationLabels[activeLanguage]?.[item.key] ?? item.operation
-}
-
-function rowCountLabel(value) {
-  return typeof value === "number" ? formatTemplate(activeContent().rowCount, { value }) : "n/a"
-}
-
-function metadataText(metadata) {
-  if (metadata === null || metadata === undefined) {
-    return activeContent().benchmarkUnavailable
+function cell(value, align = "right") {
+  const element = document.createElement("td")
+  element.textContent = value
+  if (align === "left") {
+    element.style.textAlign = "left"
   }
-  const template =
-    metadata.githubNetwork === true
-      ? activeContent().benchmarkMetaGithub
-      : activeContent().benchmarkMeta
-  return formatTemplate(template, metadata)
+  return element
 }
 
-function previousBenchmarkText(value) {
-  return formatTemplate(activeContent().previousBenchmark, {
-    value: formatNumber(value),
-  })
+function emptyRow(message, span) {
+  const row = document.createElement("tr")
+  const element = cell(message, "left")
+  element.colSpan = span
+  row.append(element)
+  return row
 }
 
-function formatNumber(value) {
-  return typeof value === "number"
-    ? new Intl.NumberFormat(activeContent().locale, {
-        maximumFractionDigits: 2,
-        minimumFractionDigits: 0,
-      }).format(value)
-    : "n/a"
+function textNode(value) {
+  const element = document.createElement("span")
+  element.textContent = value
+  return element
+}
+
+function setText(id, value) {
+  const target = document.getElementById(id)
+  if (target !== null) {
+    target.textContent = value
+  }
+}
+
+function rowCount(value) {
+  return typeof value === "number" ? `${formatNumber(value)} rows` : "n/a"
+}
+
+function formatMs(value) {
+  return typeof value === "number" ? `${formatNumber(value)} ms` : "n/a"
 }
 
 function formatRatio(after, before) {
@@ -324,46 +224,8 @@ function formatRatio(after, before) {
     : "n/a"
 }
 
-function formatPercent(value) {
-  return typeof value === "number" ? `${value >= 0 ? "+" : ""}${formatNumber(value)}%` : "n/a"
-}
-
-function formatTemplate(template, values) {
-  return template.replace(/\{([a-zA-Z]+)\}/g, (_match, key) => String(values[key] ?? "n/a"))
-}
-
-function activeContent() {
-  return content[activeLanguage]
-}
-
-function resolveInitialLanguage() {
-  const urlLanguage = new URLSearchParams(window.location.search).get("lang")
-  if (isLanguage(urlLanguage)) {
-    return urlLanguage
-  }
-  const stored = storedLanguage()
-  if (isLanguage(stored)) {
-    return stored
-  }
-  return navigator.language.startsWith("ko") ? "ko" : DEFAULT_LANGUAGE
-}
-
-function isLanguage(value) {
-  return typeof value === "string" && languages.includes(value)
-}
-
-function storedLanguage() {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY)
-  } catch {
-    return null
-  }
-}
-
-function storeLanguage(language) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, language)
-  } catch {
-    return
-  }
+function formatNumber(value) {
+  return typeof value === "number"
+    ? new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 }).format(value)
+    : "n/a"
 }
