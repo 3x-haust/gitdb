@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GitDB - GitHub repo plus database runtime</title>
+    <title>GitDB - Git as a database runtime</title>
     <meta
+      id="meta-description"
       name="description"
-      content="GitDB is a local database runtime with manifest-gated logs, page snapshots, equality indexes, compaction, and GitHub audit sync."
+      content="GitDB is a local database runtime with table APIs, manifest-gated logs, page snapshots, equality indexes, compaction, and GitHub audit sync."
     />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
@@ -18,47 +19,70 @@
         <span>GitDB</span>
       </a>
       <nav class="nav" aria-label="Primary navigation">
-        <a href="#guarantees">Guarantees</a>
-        <a href="#benchmarks">Benchmarks</a>
-        <a href="#runtime">Runtime</a>
-        <a href="#api">API</a>
-        <a href="https://github.com/3x-haust/gitdb">GitHub</a>
+        <a href="#guarantees" data-i18n="nav.guarantees">Guarantees</a>
+        <a href="#benchmarks" data-i18n="nav.benchmarks">Benchmarks</a>
+        <a href="#runtime" data-i18n="nav.runtime">Runtime</a>
+        <a href="#api" data-i18n="nav.api">API</a>
+        <a href="https://github.com/3x-haust/gitdb" data-i18n="nav.github">GitHub</a>
       </nav>
+      <div class="language-switch" role="group" aria-label="Language" data-i18n-aria-label="language.label">
+        <button type="button" data-language-option="en" aria-pressed="true">EN</button>
+        <button type="button" data-language-option="ko" aria-pressed="false">한국어</button>
+      </div>
     </header>
 
     <main id="top">
       <section class="hero" aria-labelledby="hero-title">
         <img class="hero-map" src="./assets/runtime-map.svg" alt="" aria-hidden="true" />
         <div class="hero-inner">
-          <p class="eyebrow">GitHub Repo + DB Runtime</p>
+          <p class="eyebrow" data-i18n="hero.eyebrow">Git repo as database storage</p>
           <h1 id="hero-title">GitDB</h1>
-          <p class="lede">
-            A local transaction runtime, table API, page snapshots,
-            equality indexes, and compaction layer that uses GitHub repositories
-            as durable audit storage.
+          <p class="lede" data-i18n="hero.lede">
+            A table-first local database runtime that writes committed state into a GitHub repository,
+            without putting every query on the network path.
           </p>
           <div class="actions">
-            <a class="button primary" href="https://www.npmjs.com/package/@3xhaust/gitdb">
+            <a class="button primary" href="https://www.npmjs.com/package/@3xhaust/gitdb" data-i18n="actions.install">
               npm install
             </a>
-            <a class="button secondary" href="https://github.com/3x-haust/gitdb">
+            <a class="button secondary" href="https://github.com/3x-haust/gitdb" data-i18n="actions.source">
               View source
             </a>
-            <a class="button ghost" href="https://github.com/3x-haust/gitdb/blob/main/docs/API.md">
+            <a class="button ghost" href="https://github.com/3x-haust/gitdb/blob/main/docs/API.md" data-i18n="actions.api">
               API docs
             </a>
           </div>
+          <ul class="proof-list" aria-label="GitDB runtime proof points">
+            <li>
+              <strong data-i18n="hero.proof.local.title">Local runtime first</strong>
+              <span data-i18n="hero.proof.local.body">
+                Reads, writes, indexes, snapshots, and compaction run locally; GitHub is durable history.
+              </span>
+            </li>
+            <li>
+              <strong data-i18n="hero.proof.api.title">Only GitDB API</strong>
+              <span data-i18n="hero.proof.api.body">
+                App code uses GitDB tables directly: no ORM-style compatibility layer, no fake SQL server surface.
+              </span>
+            </li>
+            <li>
+              <strong data-i18n="hero.proof.audit.title">GitHub-backed audit</strong>
+              <span data-i18n="hero.proof.audit.body">
+                Plaintext and encrypted examples write real commits into a separate database repo.
+              </span>
+            </li>
+          </ul>
           <dl class="metric-strip" aria-label="Current benchmark highlights">
             <div>
-              <dt>Local batch writes/s</dt>
+              <dt data-i18n="hero.metric.write">Local batch writes/s</dt>
               <dd id="hero-raw-wps">loading</dd>
             </div>
             <div>
-              <dt>Bulk upsert</dt>
+              <dt data-i18n="hero.metric.bulk">Bulk upsert</dt>
               <dd id="hero-bulk-delta">loading</dd>
             </div>
             <div>
-              <dt>Indexed lookup</dt>
+              <dt data-i18n="hero.metric.index">Indexed lookup</dt>
               <dd id="hero-index-ms">loading</dd>
             </div>
           </dl>
@@ -67,58 +91,57 @@
 
       <section class="guarantees" id="guarantees">
         <div class="section-heading">
-          <p class="eyebrow">Guarantee Matrix</p>
-          <h2>Storage-engine boundaries are explicit.</h2>
-          <p>
-            GitDB is scoped as a single-writer local runtime with durable,
-            auditable repository sync. Derived data can be rebuilt; committed
-            logs and manifests are the source of truth.
+          <p class="eyebrow" data-i18n="guarantees.eyebrow">Guarantee matrix</p>
+          <h2 data-i18n="guarantees.heading">Storage-engine boundaries are explicit.</h2>
+          <p data-i18n="guarantees.intro">
+            GitDB is scoped as a single-writer local runtime with durable, auditable repository sync.
+            Derived data can be rebuilt; committed logs and manifests are the source of truth.
           </p>
         </div>
         <div class="matrix-wrap">
           <table class="matrix-table">
             <thead>
               <tr>
-                <th>Capability</th>
-                <th>Current guarantee</th>
-                <th>Boundary</th>
+                <th data-i18n="guarantees.capability">Capability</th>
+                <th data-i18n="guarantees.current">Current guarantee</th>
+                <th data-i18n="guarantees.boundary">Boundary</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Transactions</td>
-                <td>Serialized mutations become visible only after manifest advance.</td>
-                <td>In-process queue plus store commit boundary</td>
+                <td data-i18n="guarantees.row.transactions.capability">Transactions</td>
+                <td data-i18n="guarantees.row.transactions.current">Serialized mutations become visible only after manifest advance.</td>
+                <td data-i18n="guarantees.row.transactions.boundary">In-process queue plus store commit boundary</td>
               </tr>
               <tr>
-                <td>Concurrency</td>
-                <td>Local single writer with stale lock recovery and multiple readers.</td>
-                <td>Not distributed multi-writer OLTP</td>
+                <td data-i18n="guarantees.row.concurrency.capability">Concurrency</td>
+                <td data-i18n="guarantees.row.concurrency.current">Local single writer with stale lock recovery and multiple readers.</td>
+                <td data-i18n="guarantees.row.concurrency.boundary">Not distributed multi-writer OLTP</td>
               </tr>
               <tr>
-                <td>Durability</td>
-                <td>Manifest-gated replay with checkpoint validation on reopen.</td>
-                <td>Manifest sequence and committed log segments</td>
+                <td data-i18n="guarantees.row.durability.capability">Durability</td>
+                <td data-i18n="guarantees.row.durability.current">Manifest-gated replay with checkpoint validation on reopen.</td>
+                <td data-i18n="guarantees.row.durability.boundary">Manifest sequence and committed log segments</td>
               </tr>
               <tr>
-                <td>Snapshots</td>
-                <td>Plaintext page snapshots accelerate reopen and review.</td>
-                <td>Optimization; logs remain authoritative</td>
+                <td data-i18n="guarantees.row.snapshots.capability">Snapshots</td>
+                <td data-i18n="guarantees.row.snapshots.current">Plaintext page snapshots accelerate reopen and review.</td>
+                <td data-i18n="guarantees.row.snapshots.boundary">Optimization; logs remain authoritative</td>
               </tr>
               <tr>
-                <td>Indexes</td>
-                <td>Equality indexes rebuild from committed rows and are ignored when stale.</td>
-                <td>Derived data for safe equality lookups</td>
+                <td data-i18n="guarantees.row.indexes.capability">Indexes</td>
+                <td data-i18n="guarantees.row.indexes.current">Equality indexes rebuild from committed rows and are ignored when stale.</td>
+                <td data-i18n="guarantees.row.indexes.boundary">Derived data for safe equality lookups</td>
               </tr>
               <tr>
-                <td>Compaction</td>
-                <td>Checkpoint first, manifest advance second, obsolete log deletion last.</td>
-                <td>Local plaintext store</td>
+                <td data-i18n="guarantees.row.compaction.capability">Compaction</td>
+                <td data-i18n="guarantees.row.compaction.current">Checkpoint first, manifest advance second, obsolete log deletion last.</td>
+                <td data-i18n="guarantees.row.compaction.boundary">Local plaintext store</td>
               </tr>
               <tr>
-                <td>GitHub sync</td>
-                <td>Remote writes use Git tree commits and non-force ref updates.</td>
-                <td>Audit storage, not SELECT hot path</td>
+                <td data-i18n="guarantees.row.github.capability">GitHub sync</td>
+                <td data-i18n="guarantees.row.github.current">Remote writes use Git tree commits and non-force ref updates.</td>
+                <td data-i18n="guarantees.row.github.boundary">Audit storage, not SELECT hot path</td>
               </tr>
             </tbody>
           </table>
@@ -127,19 +150,16 @@
 
       <section class="benchmark-band" id="benchmarks">
         <div class="section-heading">
-          <p class="eyebrow">Measured Performance</p>
-          <h2>Benchmarks include the slow path and the intended bulk path.</h2>
-          <p id="benchmark-meta">
-            Loading benchmark metadata.
-          </p>
+          <p class="eyebrow" data-i18n="benchmark.eyebrow">Measured performance</p>
+          <h2 data-i18n="benchmark.heading">Benchmarks include the slow path and the intended bulk path.</h2>
+          <p id="benchmark-meta">Loading benchmark metadata.</p>
         </div>
-        <div class="comparison-grid" id="comparison-grid" aria-label="Previous baseline comparison">
-        </div>
+        <div class="comparison-grid" id="comparison-grid" aria-label="Previous baseline comparison"></div>
         <div class="benchmark-layout">
           <div class="chart-panel" aria-label="Write throughput by scenario">
             <div class="chart-axis">
-              <span>slower</span>
-              <span>faster</span>
+              <span data-i18n="benchmark.axisSlower">slower</span>
+              <span data-i18n="benchmark.axisFaster">faster</span>
             </div>
             <div id="chart-bars" class="chart-bars"></div>
           </div>
@@ -147,11 +167,11 @@
             <table>
               <thead>
                 <tr>
-                  <th>Scenario</th>
-                  <th>Writes/s</th>
-                  <th>Write ms</th>
-                  <th>Query ms</th>
-                  <th>Reopen ms</th>
+                  <th data-i18n="benchmark.scenario">Scenario</th>
+                  <th data-i18n="benchmark.writes">Writes/s</th>
+                  <th data-i18n="benchmark.writeMs">Write ms</th>
+                  <th data-i18n="benchmark.query">Query ms</th>
+                  <th data-i18n="benchmark.reopen">Reopen ms</th>
                 </tr>
               </thead>
               <tbody id="benchmark-rows"></tbody>
@@ -162,37 +182,41 @@
 
       <section class="runtime" id="runtime">
         <div class="section-heading">
-          <p class="eyebrow">Runtime Shape</p>
-          <h2>GitHub stores history; GitDB owns the database runtime.</h2>
+          <p class="eyebrow" data-i18n="runtime.eyebrow">Runtime shape</p>
+          <h2 data-i18n="runtime.heading">GitHub stores history; GitDB owns the database runtime.</h2>
         </div>
         <div class="runtime-rail" aria-label="Runtime pipeline">
           <article>
             <span>01</span>
-            <h3>Table API</h3>
-            <p>Tables, `insertMany()`, `upsertMany()`, and direct SQL queries.</p>
+            <h3 data-i18n="runtime.step.api.title">Table API</h3>
+            <p data-i18n="runtime.step.api.body">Tables, insertMany(), upsertMany(), and direct SQL queries.</p>
           </article>
           <article>
             <span>02</span>
-            <h3>Local engine</h3>
-            <p>SQL execution, serialized mutations, equality indexes, and reopen snapshots.</p>
+            <h3 data-i18n="runtime.step.engine.title">Local engine</h3>
+            <p data-i18n="runtime.step.engine.body">SQL execution, serialized mutations, equality indexes, and reopen snapshots.</p>
           </article>
           <article>
             <span>03</span>
-            <h3>Storage boundary</h3>
-            <p>Manifest-gated mutation logs, page snapshots, compaction, and encrypted files.</p>
+            <h3 data-i18n="runtime.step.store.title">Storage boundary</h3>
+            <p data-i18n="runtime.step.store.body">Manifest-gated mutation logs, page snapshots, compaction, and encrypted files.</p>
           </article>
           <article>
             <span>04</span>
-            <h3>Remote audit</h3>
-            <p>Git tree commits sync durable state without putting queries on the network path.</p>
+            <h3 data-i18n="runtime.step.audit.title">Remote audit</h3>
+            <p data-i18n="runtime.step.audit.body">Git tree commits sync durable state without putting queries on the network path.</p>
           </article>
         </div>
       </section>
 
       <section class="api-band" id="api">
         <div class="section-heading">
-          <p class="eyebrow">First-Party GitDB</p>
-          <h2>Use GitDB tables for app code and bulk methods for throughput.</h2>
+          <p class="eyebrow" data-i18n="api.eyebrow">First-party GitDB</p>
+          <h2 data-i18n="api.subtitle">Use GitDB tables for app code and bulk methods for throughput.</h2>
+        </div>
+        <div class="api-note" aria-label="API scope">
+          <span data-i18n="api.noteLocal">Local reads and writes stay inside the runtime.</span>
+          <span data-i18n="api.noteRemote">GitHub receives committed database state as auditable Git history.</span>
         </div>
         <pre><code>import { defineTable, GitDb, LocalPlaintextStore } from "@3xhaust/gitdb"
 import { z } from "zod"
@@ -225,9 +249,9 @@ await people.select({ team_id: "runtime" })</code></pre>
 
     <footer>
       <span class="footer-brand">GitDB</span>
-      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/ARCHITECTURE.md">Architecture</a>
-      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/BENCHMARKS.md">Benchmarks</a>
-      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/RELEASE.md">Release</a>
+      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/ARCHITECTURE.md" data-i18n="footer.architecture">Architecture</a>
+      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/BENCHMARKS.md" data-i18n="footer.benchmarks">Benchmarks</a>
+      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/RELEASE.md" data-i18n="footer.release">Release</a>
       <a href="https://www.npmjs.com/package/@3xhaust/gitdb">npm</a>
     </footer>
 
