@@ -56,6 +56,8 @@ describe("npm publish metadata", () => {
     for (const command of requiredCommands) {
       expect(workflow).toContain(command)
     }
+    expect(workflow).toContain("package-manager-cache: false")
+    expect(workflow).not.toContain("cache: pnpm")
     expect(workflow).not.toContain("npm publish")
   })
 
