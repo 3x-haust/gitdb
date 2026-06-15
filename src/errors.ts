@@ -37,6 +37,6 @@ export class ProtocolError extends Error {
   readonly name = "ProtocolError"
 }
 
-export class GitDbOrmError extends Error {
-  readonly name = "GitDbOrmError"
+export class GitDbSchemaError extends Error {
+  readonly name = "GitDbSchemaError"
 }

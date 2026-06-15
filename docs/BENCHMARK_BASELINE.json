@@ -20,7 +20,7 @@
     },
     {
       "joinMs": 1.3,
-      "label": "orm local plaintext indexed lookup",
+      "label": "table indexed equality lookup",
       "reopenMs": 136.29,
       "rows": 250,
       "writeMs": 5377.34,

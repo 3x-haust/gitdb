@@ -9,18 +9,19 @@ contract.
 The root package export is the stable consumer surface. Treat anything outside
 this list as internal unless a future release documents it here.
 
-- `createGitDbDataSource`
-- `defineEntity`
-- `GitDbDataSource`
-- `GitDbRepository`
-- `GitDbEntityIndexDefinition`
+- `GitDb`
+- `openGitDb`
+- `defineTable`
+- `GitDbTable`
+- `GitDbTableIndexDefinition`
 - `GitDbInsertResult`
-- `GitDbSaveManyResult`
+- `GitDbUpsertResult`
 - `GitDbEngine`
 - `GitDbDurabilityMode`
 - `GitDbEngineOptions`
 - `LocalPlaintextStore`
 - `LocalEncryptedStore`
+- `GitHubPlaintextStore`
 - `GitHubEncryptedStore`
 - `GitDbStore`
 - `GitDbStoreV2`

@@ -3,12 +3,12 @@ import {
   benchCompaction,
   benchEngine,
   benchGitHubPlaintext,
-  benchOrmIndexedLookup,
-  benchOrmInsertMany,
-  benchOrmInsertSingle,
-  benchOrmSaveMany,
-  benchOrmSaveSingle,
   benchReopen,
+  benchTableIndexedLookup,
+  benchTableInsertMany,
+  benchTableInsertSingle,
+  benchTableUpsertMany,
+  benchTableUpsertSingle,
 } from "./benchmark-scenarios.mjs"
 import { formatMarkdown, numberEnv, result, scenarioKey, writeJson } from "./benchmark-utils.mjs"
 
@@ -22,11 +22,11 @@ const snapshotPolicy = { mode: "interval", mutations: 100 }
 const localScenarios = [
   () => benchEngine({ rows, snapshotPolicy }),
   () => benchEngine({ encrypted: true, rows }),
-  () => benchOrmSaveSingle({ rows, snapshotPolicy }),
-  () => benchOrmInsertSingle({ rows, snapshotPolicy }),
-  () => benchOrmInsertMany({ rows, snapshotPolicy }),
-  () => benchOrmSaveMany({ rows, snapshotPolicy }),
-  () => benchOrmIndexedLookup({ rows, snapshotPolicy }),
+  () => benchTableUpsertSingle({ rows, snapshotPolicy }),
+  () => benchTableInsertSingle({ rows, snapshotPolicy }),
+  () => benchTableInsertMany({ rows, snapshotPolicy }),
+  () => benchTableUpsertMany({ rows, snapshotPolicy }),
+  () => benchTableIndexedLookup({ rows, snapshotPolicy }),
   () => benchReopen({ rows, snapshotPolicy }),
   () => benchCompaction({ rows, snapshotPolicy }),
 ]

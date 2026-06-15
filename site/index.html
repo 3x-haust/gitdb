@@ -33,7 +33,7 @@
           <p class="eyebrow">GitHub Repo + DB Runtime</p>
           <h1 id="hero-title">GitDB</h1>
           <p class="lede">
-            A local transaction runtime, repository API, page snapshots,
+            A local transaction runtime, table API, page snapshots,
             equality indexes, and compaction layer that uses GitHub repositories
             as durable audit storage.
           </p>
@@ -54,7 +54,7 @@
               <dd id="hero-raw-wps">loading</dd>
             </div>
             <div>
-              <dt>Bulk vs save()</dt>
+              <dt>Bulk upsert</dt>
               <dd id="hero-bulk-delta">loading</dd>
             </div>
             <div>
@@ -168,8 +168,8 @@
         <div class="runtime-rail" aria-label="Runtime pipeline">
           <article>
             <span>01</span>
-            <h3>Repository API</h3>
-            <p>Entities, repositories, `insertMany()`, `saveMany()`, and direct SQL queries.</p>
+            <h3>Table API</h3>
+            <p>Tables, `insertMany()`, `upsertMany()`, and direct SQL queries.</p>
           </article>
           <article>
             <span>02</span>
@@ -191,27 +191,35 @@
 
       <section class="api-band" id="api">
         <div class="section-heading">
-          <p class="eyebrow">First-Party ORM</p>
-          <h2>Use repositories for app code and bulk methods for throughput.</h2>
+          <p class="eyebrow">First-Party GitDB</p>
+          <h2>Use GitDB tables for app code and bulk methods for throughput.</h2>
         </div>
-        <pre><code>import { LocalPlaintextStore, createGitDbDataSource, defineEntity } from "@3xhaust/gitdb"
+        <pre><code>import { defineTable, GitDb, LocalPlaintextStore } from "@3xhaust/gitdb"
+import { z } from "zod"
 
-const Person = defineEntity({
-  tableName: "people",
-  primaryKey: "id",
+const PersonRow = z.object({
+  id: z.string(),
+  name: z.string(),
+  team_id: z.string(),
+})
+
+const Person = defineTable({
   columns: { id: "STRING", name: "STRING", team_id: "STRING" },
   indexes: [{ name: "people_team_id_idx", columns: ["team_id"] }],
+  name: "people",
+  primaryKey: "id",
+  row: PersonRow,
 })
 
-const dataSource = await createGitDbDataSource({
-  entities: [Person],
+const db = await GitDb.open({
   store: new LocalPlaintextStore({ root: ".gitdb" }),
-  synchronize: true,
+  syncSchema: true,
+  tables: [Person],
 })
 
-const people = dataSource.getRepository(Person)
+const people = db.table(Person)
 await people.insertMany([{ id: "p1", name: "Ada", team_id: "runtime" }])
-await people.find({ where: { team_id: "runtime" } })</code></pre>
+await people.select({ team_id: "runtime" })</code></pre>
       </section>
     </main>
 

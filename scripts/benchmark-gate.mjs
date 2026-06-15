@@ -7,11 +7,11 @@ const execFileAsync = promisify(execFile)
 const CURRENT_REQUIRED_SCENARIOS = [
   "local-plaintext",
   "local-encrypted",
-  "orm-save-single",
-  "orm-insert",
-  "orm-insert-many",
-  "orm-save-many",
-  "orm-indexed-lookup",
+  "table-upsert-single",
+  "table-insert",
+  "table-insert-many",
+  "table-upsert-many",
+  "table-indexed-lookup",
   "reopen",
   "compaction",
 ]
@@ -181,12 +181,13 @@ function positiveFiniteNumber(value, field) {
 
 function scenarioKey(label) {
   const normalized = label.toLowerCase()
-  if (normalized.includes("save()")) return "orm-save-single"
+  if (normalized.includes("upsert()")) return "table-upsert-single"
   if (normalized.includes("insertmany") || normalized.includes("insert many"))
-    return "orm-insert-many"
-  if (normalized.includes("savemany") || normalized.includes("save many")) return "orm-save-many"
-  if (normalized.includes("insert()")) return "orm-insert"
-  if (normalized.includes("indexed")) return "orm-indexed-lookup"
+    return "table-insert-many"
+  if (normalized.includes("upsertmany") || normalized.includes("upsert many"))
+    return "table-upsert-many"
+  if (normalized.includes("insert()")) return "table-insert"
+  if (normalized.includes("indexed")) return "table-indexed-lookup"
   if (normalized.includes("compaction")) return "compaction"
   if (normalized.includes("reopen checkpoint")) return "reopen"
   if (normalized.startsWith("local plaintext")) return "local-plaintext"

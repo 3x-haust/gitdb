@@ -8,7 +8,7 @@ audit trail로 사용합니다.
 
 ```text
 Application code
-  -> GitDB DataSource / Repository
+  -> GitDB database + table handles
   -> Local SQL engine + transaction queue
   -> Manifest, mutation log, visible snapshots
   -> GitHub repository for durable history
@@ -24,7 +24,7 @@ storage engine, transaction boundary, replay 가능한 mutation log, snapshot
 
 - 프로젝트마다 별도 database repository를 두고 싶을 때
 - 매 쿼리마다 네트워크 왕복을 만들지 않고 로컬에서 실행하고 싶을 때
-- 패키지에 포함된 TypeORM 스타일 `DataSource`와 repository API가 필요할 때
+- indexed table API 계층 없이 GitDB 자체 SQL/table API로 쓰고 싶을 때
 - 의도적인 public demo에서 table snapshot을 GitHub에서 바로 보고 싶을 때
 - private data를 encrypted manifest와 mutation log로 저장하고 싶을 때
 - agent memory, demo, content tool, config tool처럼 감사 가능한 기록이 필요한 저빈도 데이터
@@ -37,7 +37,8 @@ writer, range-heavy analytics, multi-node coordination이 필요한 워크로드
 
 | 영역 | 현재 동작 |
 | --- | --- |
-| App API | `createGitDbDataSource`, `defineEntity`, typed repository |
+| App API | `GitDb.open`, `openGitDb`, `defineTable`, typed table handle |
+| Table API | `insert`, `insertMany`, `upsert`, `upsertMany`, `select`, `first`, `deleteWhere` |
 | SQL engine | `CREATE TABLE`, `INSERT`, `DELETE`, `SELECT`, join, grouping, ordering, aggregate |
 | Storage | local encrypted, local plaintext, GitHub encrypted, GitHub plaintext |
 | Durability | manifest-gated mutation log replay와 visible snapshot checkpoint |
@@ -45,7 +46,7 @@ writer, range-heavy analytics, multi-node coordination이 필요한 워크로드
 | Compaction | local plaintext page snapshot 뒤 log segment 삭제 |
 | Concurrency | local single-writer, multiple readers, stale lock recovery, distributed OLTP 아님 |
 | CLI | `gitdb keygen`, `gitdb query`, `gitdb check` |
-| Example | `examples/api-local`, `examples/api-encrypted`, `examples/api-encrypted-reopen` |
+| Example | `examples/api-plaintext`, `examples/api-encrypted` |
 | Package | npm exports, bin, pack dry-run, publish dry-run 설정 |
 
 ## 저장소 구조
@@ -82,37 +83,39 @@ corepack pnpm install
 corepack pnpm build
 ```
 
-First-party repository API:
+First-party table API:
 
 ```ts
-import { LocalPlaintextStore, createGitDbDataSource, defineEntity } from "@3xhaust/gitdb"
+import { defineTable, GitDb, LocalPlaintextStore } from "@3xhaust/gitdb"
+import { z } from "zod"
 
-type Person = {
-  readonly id: string
-  readonly name: string
-  readonly team_id: string
-}
+const PersonRow = z.object({
+  id: z.string(),
+  name: z.string(),
+  team_id: z.string(),
+})
 
-const PersonEntity = defineEntity<Person>({
+const Person = defineTable({
   columns: { id: "STRING", name: "STRING", team_id: "STRING" },
   indexes: [{ columns: ["team_id"], name: "people_team_id_idx" }],
+  name: "people",
   primaryKey: "id",
-  tableName: "people",
+  row: PersonRow,
 })
 
-const dataSource = await createGitDbDataSource({
-  entities: [PersonEntity],
+const db = await GitDb.open({
   store: new LocalPlaintextStore({ root: ".gitdb" }),
-  synchronize: true,
+  syncSchema: true,
+  tables: [Person],
 })
 
-const people = dataSource.getRepository(PersonEntity)
-await people.save({ id: "p1", name: "Lin", team_id: "storage" })
-const storagePeople = await people.find({ where: { team_id: "storage" } })
+const people = db.table(Person)
+await people.upsert({ id: "p1", name: "Lin", team_id: "storage" })
+const storagePeople = await people.select({ team_id: "storage" })
 ```
 
-Secondary index는 `defineEntity`의 equality-only metadata로 선언합니다. 런타임은
-committed row에서 equality index를 재빌드하고, 안전한 `find({ where })`와 단순
+Secondary index는 `defineTable`의 equality-only metadata로 선언합니다. 런타임은
+committed row에서 equality index를 재빌드하고, 안전한 `select({ ... })`와 단순
 `SELECT * ... WHERE` 조회에 사용합니다. `indexes.json`이 stale이어도 query
 result는 committed row 기준으로 재빌드됩니다.
 
@@ -122,9 +125,12 @@ result는 committed row 기준으로 재빌드됩니다.
 corepack pnpm example
 ```
 
-예제는 패키지를 빌드한 뒤 plaintext API 예제와 암호화 API 예제 2개를 차례로
-실행합니다. 각 예제는 JSON summary를 출력하며, 암호화 reopen 예제는 잘못된 키
-거부와 plaintext 누출 없음까지 확인합니다.
+예제는 패키지를 빌드한 뒤 별도 database repo에 GitHub-backed plaintext API 예제와
+암호화 API 예제를 차례로 실행합니다. `GITDB_GITHUB_OWNER`,
+`GITDB_GITHUB_TOKEN`, `GITDB_KEY`를 먼저 설정해야 하며,
+`GITDB_GITHUB_REPO`를 생략하면 `gitdb-example-db` repo를 사용하거나 새로
+만듭니다. 각 예제는 원격 manifest 파일 존재와 GitDB read-back을 확인한 JSON
+summary를 출력합니다.
 
 ## CLI
 
@@ -182,8 +188,8 @@ table 이름, column, row가 공개되어도 되는 demo에서만 사용하세�
 GitDB는 네 계층으로 나뉩니다:
 
 1. First-party API
-   - `DataSource`, `Repository`, `save`, `find`, `findOne`, `delete`, raw
-     `query`, transaction access를 제공합니다.
+   - `GitDb.open`, `defineTable`, table handle, raw `query`, transaction
+     access를 제공합니다.
    - 새 앱이 GitDB runtime 표면에 직접 붙도록 합니다.
 
 2. SQL engine
@@ -228,11 +234,11 @@ GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
 | --- | ---: | ---: | ---: | ---: | ---: |
 | local plaintext throttled visible snapshots | 25 | 646.19 | 38.69 | 10.26 | 20.38 |
 | local encrypted mutation log | 25 | 650.07 | 38.46 | 2.06 | 24.26 |
-| orm local plaintext indexed lookup | 25 | 1012.42 | 24.69 | 1.47 | 32.68 |
+| table indexed equality lookup | 25 | 1012.42 | 24.69 | 1.47 | 32.68 |
 | local plaintext compaction | 25 | 96.23 | 259.80 | 2.58 | 11.56 |
 
 해석: raw local execution은 demo와 저빈도 프로젝트 데이터에 충분히 빠릅니다.
-Repository bulk write는 `insertMany()`나 `saveMany()`를 쓰고, query 측정에는
+Table bulk write는 `insertMany()`나 `upsertMany()`를 쓰고, query 측정에는
 equality index lookup이 포함됩니다. Compaction은 checkpoint 뒤 old log를 삭제해
 reopen path를 짧게 만듭니다.
 
@@ -241,8 +247,8 @@ reopen path를 짧게 만듭니다.
 ## 현재 한계
 
 - SQL 지원 범위는 현재 실행 가능한 subset으로 제한됩니다.
-- Single-row `save()`는 bulk path가 아닙니다. Repository batch write는
-  `insertMany()`나 `saveMany()`를 사용합니다.
+- Single-row `upsert()`는 bulk path가 아닙니다. Table batch write는
+  `insertMany()`나 `upsertMany()`를 사용합니다.
 - Local multi-process write는 single-writer, multiple readers, stale lock
   recovery를 지원합니다. Distributed OLTP는 아닙니다.
 - GitHub tree commit은 durable audit sync용이지 SELECT hot path나 distributed OLTP가 아닙니다.

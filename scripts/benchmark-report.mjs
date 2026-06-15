@@ -161,23 +161,20 @@ function compareRows(key, baselineRow, currentRow) {
 
 function scenarioKey(label) {
   const normalized = label.toLowerCase()
-  if (normalized.includes("save()")) {
-    return "orm save single"
+  if (normalized.includes("upsert()")) {
+    return "table upsert single"
   }
   if (normalized.includes("insertmany") || normalized.includes("insert many")) {
-    return "orm insert many"
+    return "table insert many"
   }
-  if (normalized.includes("savemany") || normalized.includes("save many")) {
-    return "orm save many"
+  if (normalized.includes("upsertmany") || normalized.includes("upsert many")) {
+    return "table upsert many"
   }
   if (normalized.includes("insert()")) {
-    return "orm insert"
+    return "table insert"
   }
   if (normalized.includes("indexed")) {
-    return "orm indexed lookup"
-  }
-  if (normalized.startsWith("orm local plaintext")) {
-    return "orm indexed lookup"
+    return "table indexed lookup"
   }
   if (normalized.includes("reopen checkpoint")) {
     return "reopen"
@@ -202,11 +199,11 @@ function siteScenarioKey(label) {
 }
 
 function headline(comparisons) {
-  const orm = comparisons.find((row) => row.key === "orm save single")
+  const table = comparisons.find((row) => row.key === "table upsert single")
   const raw = comparisons.find((row) => row.key === "local plaintext")
-  if (orm !== undefined && raw !== undefined) {
-    const overhead = ratio(raw.current.writesPerSecond, orm.current.writesPerSecond)
-    return `Raw engine is ${formatRatio(overhead)} of ORM writes/s (save() transaction overhead)`
+  if (table !== undefined && raw !== undefined) {
+    const overhead = ratio(raw.current.writesPerSecond, table.current.writesPerSecond)
+    return `Raw SQL is ${formatRatio(overhead)} of table upsert writes/s`
   }
   const localPlaintext = comparisons.find((row) => row.key === "local plaintext")
   if (localPlaintext === undefined) {

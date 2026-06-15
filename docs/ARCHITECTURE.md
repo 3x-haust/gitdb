@@ -7,10 +7,10 @@ durable history and audit.
 ## Runtime Layers
 
 1. **First-party API**
-   - `createGitDbDataSource`
-   - `defineEntity`
-   - `GitDbRepository`
-   - `insert`, `insertMany`, `saveMany`, `find`, `findOne`, `delete`
+   - `GitDb.open`
+   - `openGitDb`
+   - `defineTable`
+   - `insert`, `insertMany`, `upsertMany`, `select`, `first`, `deleteWhere`
 
 2. **SQL engine**
    - Local SQL execution with joins, grouping, ordering, and aggregates
@@ -24,7 +24,7 @@ durable history and audit.
    - Additive batch commit boundary
    - Optional lock, snapshot, compaction, and GitHub tree-commit capabilities
 
-4. **Repository storage**
+4. **Git storage**
    - Local plaintext for public, inspectable page snapshots
    - Local encrypted for opaque manifest and log files
    - GitHub plaintext/encrypted for remote durable history

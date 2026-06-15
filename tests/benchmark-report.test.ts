@@ -9,7 +9,7 @@ const ProbeSchema = z.object({
   comparisonCount: z.number(),
   headline: z.string(),
   metadataRepeatCount: z.number(),
-  markdownIncludesOrm: z.boolean(),
+  markdownIncludesTable: z.boolean(),
   runtimeIncludesNode: z.boolean(),
   scenarioKeys: z.array(z.string()),
 })
@@ -22,11 +22,11 @@ describe("benchmark report parser", () => {
     // When/Then: comparable scenarios become site-ready evidence.
     expect(probe).toEqual({
       comparisonCount: 3,
-      headline: "Raw engine is 3.00x of ORM writes/s (save() transaction overhead)",
+      headline: "Raw SQL is 3.00x of table upsert writes/s",
       metadataRepeatCount: 2,
-      markdownIncludesOrm: true,
+      markdownIncludesTable: true,
       runtimeIncludesNode: true,
-      scenarioKeys: ["local-plaintext", "local-encrypted", "orm-save-single"],
+      scenarioKeys: ["local-plaintext", "local-encrypted", "table-upsert-single"],
     })
   })
 
@@ -60,7 +60,7 @@ async function runBenchmarkReportProbe(): Promise<z.infer<typeof ProbeSchema>> {
 | --- | ---: | ---: | ---: | ---: | ---: |
 | local plaintext throttled visible snapshots | 250 | 100 | 2500 | 5 | 20 |
 | local encrypted mutation log | 250 | 50 | 5000 | 4 | 10 |
-| orm save() single transactions | 250 | 300 | 833.33 | 8 | 30 |
+| table upsert() single transactions | 250 | 300 | 833.33 | 8 | 30 |
 \`)
     const current = parseBenchmarkEvidence(JSON.stringify({
       metadata: {
@@ -89,7 +89,7 @@ async function runBenchmarkReportProbe(): Promise<z.infer<typeof ProbeSchema>> {
         },
         {
           joinMs: 7,
-          label: 'orm save() single transactions',
+          label: 'table upsert() single transactions',
           reopenMs: 28,
           rows: 250,
           writeMs: 270,
@@ -111,7 +111,7 @@ async function runBenchmarkReportProbe(): Promise<z.infer<typeof ProbeSchema>> {
       comparisonCount: evidence.comparisons.length,
       headline: evidence.headline,
       metadataRepeatCount: evidence.current.metadata.repeatCount,
-      markdownIncludesOrm: markdown.includes('orm save() single transactions'),
+      markdownIncludesTable: markdown.includes('table upsert() single transactions'),
       runtimeIncludesNode: markdown.includes('Runtime: v-test on darwin/arm64; repeat=2, warmup=1'),
       scenarioKeys: evidence.scenarios.map((scenario) => scenario.key),
     }))

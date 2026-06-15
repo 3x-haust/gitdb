@@ -10,38 +10,40 @@ npm install @3xhaust/gitdb
 
 GitDB is ESM-only and publishes types from `dist/src/index.d.ts`.
 
-## Data Source
+## GitDB
 
 ```ts
-import { LocalPlaintextStore, createGitDbDataSource, defineEntity } from "@3xhaust/gitdb"
+import { defineTable, GitDb, LocalPlaintextStore } from "@3xhaust/gitdb"
+import { z } from "zod"
 
-type Person = {
-  readonly id: string
-  readonly name: string
-  readonly team_id: string
-}
-
-const Person = defineEntity<Person>({
-  columns: { id: "STRING", name: "STRING", team_id: "STRING" },
-  indexes: [{ columns: ["team_id"], name: "people_team_id_idx" }],
-  primaryKey: "id",
-  tableName: "people",
+const PersonRow = z.object({
+  id: z.string(),
+  name: z.string(),
+  team_id: z.string(),
 })
 
-const dataSource = await createGitDbDataSource({
-  entities: [Person],
+const Person = defineTable({
+  columns: { id: "STRING", name: "STRING", team_id: "STRING" },
+  indexes: [{ columns: ["team_id"], name: "people_team_id_idx" }],
+  name: "people",
+  primaryKey: "id",
+  row: PersonRow,
+})
+
+const db = await GitDb.open({
   store: new LocalPlaintextStore({ root: ".gitdb" }),
-  synchronize: true,
+  syncSchema: true,
+  tables: [Person],
 })
 ```
 
-`synchronize: true` creates missing tables from entity metadata. It does not run
+`syncSchema: true` creates missing tables from table metadata. It does not run
 destructive migrations.
 
-## Repository
+## Table Handles
 
 ```ts
-const people = dataSource.getRepository(Person)
+const people = db.table(Person)
 
 await people.insert({ id: "p1", name: "Lin", team_id: "storage" })
 await people.insertMany([
@@ -49,28 +51,28 @@ await people.insertMany([
   { id: "p3", name: "Grace", team_id: "storage" },
 ])
 
-await people.saveMany([{ id: "p2", name: "Ada Lovelace", team_id: "runtime" }])
+await people.upsertMany([{ id: "p2", name: "Ada Lovelace", team_id: "runtime" }])
 
-const storagePeople = await people.find({ where: { team_id: "storage" } })
-const ada = await people.findOne({ where: { id: "p2" } })
-const deleted = await people.delete({ id: "p1" })
+const storagePeople = await people.select({ team_id: "storage" })
+const ada = await people.first({ id: "p2" })
+const deleted = await people.deleteWhere({ id: "p1" })
 ```
 
-`insertMany()` and `saveMany()` share one transaction boundary. Prefer them over
-repeated single-row `save()` calls when loading batches.
+`insertMany()` and `upsertMany()` share one transaction boundary. Prefer them
+over repeated single-row calls when loading batches.
 
 ## Indexes
 
-Indexes are equality-only and rebuildable. The entity metadata records intent:
+Indexes are equality-only and rebuildable. The table metadata records intent:
 
 ```ts
 indexes: [{ columns: ["team_id"], name: "people_team_id_idx" }]
 ```
 
 The runtime maintains primary/equality indexes from committed rows. Simple
-repository `find({ where })` calls and safe `SELECT * FROM table WHERE col =
-literal` queries use the index path. Stale or missing index snapshot files are
-ignored because indexes are derived data.
+table `select({ ... })` calls and safe `SELECT * FROM table WHERE col = literal`
+queries use the index path. Stale or missing index snapshot files are ignored
+because indexes are derived data.
 
 ## Engine
 

@@ -80,8 +80,11 @@ export class GitHubEncryptedStore implements GitDbStore {
       }
       const metadata = normalizeManifestMetadata(parsed.metadata)
       return metadata === undefined ? manifest : { ...manifest, metadata }
-    } catch (error) {
-      throw manifestReadError(path, error)
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        throw manifestReadError(path, error)
+      }
+      throw manifestReadError(path, new GitDbStorageError(String(error)))
     }
   }
 
@@ -173,6 +176,9 @@ export class GitHubEncryptedStore implements GitDbStore {
     }
     const current = await this.readManifest()
     const currentSequence = current?.sequence ?? null
+    if (currentSequence === null && compareAndSwap.expectedSequence === 0) {
+      return
+    }
     if (currentSequence !== compareAndSwap.expectedSequence) {
       throw new GitDbStorageError(
         `manifest compare-and-swap failed: expected sequence ${compareAndSwap.expectedSequence}, got ${currentSequence}`,
@@ -186,9 +192,8 @@ export class GitHubEncryptedStore implements GitDbStore {
   }
 }
 
-function manifestReadError(path: string, error: unknown): GitDbStorageError {
-  const detail = error instanceof Error ? error.message : String(error)
-  return new GitDbStorageError(`failed to read GitHub manifest at ${path}: ${detail}`)
+function manifestReadError(path: string, error: Error): GitDbStorageError {
+  return new GitDbStorageError(`failed to read GitHub manifest at ${path}: ${error.message}`)
 }
 
 function normalizeManifestMetadata(
