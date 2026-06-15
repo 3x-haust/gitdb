@@ -21,12 +21,13 @@ export function result(label, rowCount, writeMs, joinMs, reopenMs) {
 
 export function scenarioKey(label) {
   const normalized = label.toLowerCase()
-  if (normalized.includes("savemany") || normalized.includes("save many")) return "orm-save-many"
-  if (normalized.includes("save()")) return "orm-save-single"
+  if (normalized.includes("upsertmany") || normalized.includes("upsert many"))
+    return "table-upsert-many"
+  if (normalized.includes("upsert()")) return "table-upsert-single"
   if (normalized.includes("insertmany") || normalized.includes("insert many"))
-    return "orm-insert-many"
-  if (normalized.includes("insert()")) return "orm-insert"
-  if (normalized.includes("indexed")) return "orm-indexed-lookup"
+    return "table-insert-many"
+  if (normalized.includes("insert()")) return "table-insert"
+  if (normalized.includes("indexed")) return "table-indexed-lookup"
   if (normalized.includes("compaction")) return "compaction"
   if (normalized.includes("reopen checkpoint")) return "reopen"
   if (normalized.startsWith("local plaintext")) return "local-plaintext"

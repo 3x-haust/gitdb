@@ -1,20 +1,20 @@
 export { generateKey } from "./cli/keygen.js"
 export { createAesGcmCipher } from "./crypto/aes-gcm.js"
-export { GitHubEncryptedStore } from "./github/github-encrypted-store.js"
 export {
-  createGitDbDataSource,
-  defineEntity,
-  type EntityDefinition,
-  type FindOptions,
+  defineTable,
+  GitDb,
   type GitDbColumnType,
-  GitDbDataSource,
-  type GitDbDataSourceOptions,
-  type GitDbEntityDefinition,
-  type GitDbEntityIndexDefinition,
   type GitDbInsertResult,
-  GitDbRepository,
-  type GitDbSaveManyResult,
-} from "./orm/index.js"
+  type GitDbOpenOptions,
+  GitDbTable,
+  type GitDbTableDefinition,
+  type GitDbTableIndexDefinition,
+  type GitDbUpsertResult,
+  type GitDbWhere,
+  openGitDb,
+} from "./gitdb/index.js"
+export { GitHubEncryptedStore } from "./github/github-encrypted-store.js"
+export { GitHubPlaintextStore } from "./github/github-plaintext-store.js"
 export {
   GitDbEngine,
   type GitDbEngineOptions,

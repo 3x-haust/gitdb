@@ -47,6 +47,7 @@
       "!.gitdb-example-public",
       "!.claude",
       "!.omc",
+      "!.omo",
       "!.omx"
     ]
   },

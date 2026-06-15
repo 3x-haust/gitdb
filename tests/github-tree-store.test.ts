@@ -153,6 +153,25 @@ describe("GitHub tree commit stores", () => {
     }
   })
 
+  it("allows the initial encrypted compare-and-swap while GitHub contents catches up", async () => {
+    // Given: the manifest was just bootstrapped, but GitHub Contents still returns 404.
+    octokit.getContent.mockRejectedValue(new FakeGitHubStatusError(404))
+    const store = new GitHubEncryptedStore(
+      config,
+      createAesGcmCipher(Buffer.alloc(32, 31).toString("base64url")),
+    )
+
+    // When: the first durable batch checks the initial sequence.
+    const result = await store.commitBatch({
+      ...batch(),
+      compareAndSwap: { expectedSequence: 0 },
+    })
+
+    // Then: the missing manifest is treated as the empty initial sequence.
+    expect(result.segments).toEqual(manifest.logSegments)
+    expect(octokit.createTree).toHaveBeenCalledTimes(1)
+  })
+
   it("rejects stale manifest compare-and-swap before creating a tree", async () => {
     // Given: the remote manifest has advanced beyond the caller's expected sequence.
     octokit.getContent.mockResolvedValue({

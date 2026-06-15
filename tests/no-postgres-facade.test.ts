@@ -138,32 +138,28 @@ describe("PostgreSQL facade removal", () => {
     }
     expect(scripts.example).toBe("corepack pnpm example:api")
     expect(scripts["example:api"]).toBe(
-      "corepack pnpm build && node examples/api-local/index.mjs && node examples/api-encrypted/index.mjs && node examples/api-encrypted-reopen/index.mjs",
+      "corepack pnpm build && node examples/api-plaintext/index.mjs && node examples/api-encrypted/index.mjs",
     )
-    expect(scripts["example:api-local"]).toBe(
-      "corepack pnpm build && node examples/api-local/index.mjs",
+    expect(scripts["example:api-plaintext"]).toBe(
+      "corepack pnpm build && node examples/api-plaintext/index.mjs",
     )
     expect(scripts["example:api-encrypted"]).toBe(
       "corepack pnpm build && node examples/api-encrypted/index.mjs",
     )
-    expect(scripts["example:api-encrypted-reopen"]).toBe(
-      "corepack pnpm build && node examples/api-encrypted-reopen/index.mjs",
-    )
+    expect(scripts).not.toHaveProperty("example:api-encrypted-reopen")
+    expect(scripts).not.toHaveProperty("example:api-local")
     expect(scripts).not.toHaveProperty("example:local-runtime")
   })
 
-  it("removes the old wire-protocol service and generated ORM example files", async () => {
+  it("removes the old wire-protocol service and generated adapter example files", async () => {
     const removedPaths = [
       "src/protocol",
       "src/http",
       "examples/express-prisma",
       "examples/local-runtime",
+      "examples/api-local",
     ]
-    const requiredPaths = [
-      "examples/api-local/index.mjs",
-      "examples/api-encrypted/index.mjs",
-      "examples/api-encrypted-reopen/index.mjs",
-    ]
+    const requiredPaths = ["examples/api-plaintext/index.mjs", "examples/api-encrypted/index.mjs"]
 
     for (const path of removedPaths) {
       await expect(exists(path)).resolves.toBe(false)
@@ -213,11 +209,12 @@ describe("PostgreSQL facade removal", () => {
     ])
   })
 
-  it("exports only the first-party runtime, storage engine, and repository API", async () => {
+  it("exports only the first-party runtime, table API, and storage engine", async () => {
     const index = await readFile("src/index.ts", "utf8")
     expect(index).not.toContain("createGitDbServer")
     expect(index).not.toContain("./protocol/")
-    expect(index).toContain("createGitDbDataSource")
+    expect(index).toContain("GitDb")
+    expect(index).toContain("defineTable")
     expect(index).toContain("GitDbEngine")
   })
 })

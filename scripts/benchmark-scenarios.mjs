@@ -1,25 +1,39 @@
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { z } from "zod"
 import { createAesGcmCipher } from "../dist/src/crypto/aes-gcm.js"
 import { GitHubPlaintextStore } from "../dist/src/github/github-plaintext-store.js"
-import { createGitDbDataSource, defineEntity } from "../dist/src/orm/index.js"
+import { defineTable, GitDb } from "../dist/src/index.js"
 import { GitDbEngine } from "../dist/src/sql/engine.js"
 import { LocalEncryptedStore } from "../dist/src/storage/local-encrypted-store.js"
 import { LocalPlaintextStore } from "../dist/src/storage/local-plaintext-store.js"
 import { requiredEnv, result, time } from "./benchmark-utils.mjs"
 
-const Team = defineEntity({
-  columns: { id: "STRING", name: "STRING" },
-  primaryKey: "id",
-  tableName: "teams",
+const TeamRow = z.object({
+  id: z.string(),
+  name: z.string(),
 })
 
-const Person = defineEntity({
+const PersonRow = z.object({
+  id: z.string(),
+  name: z.string(),
+  team_id: z.string(),
+})
+
+const Team = defineTable({
+  columns: { id: "STRING", name: "STRING" },
+  name: "teams",
+  primaryKey: "id",
+  row: TeamRow,
+})
+
+const Person = defineTable({
   columns: { id: "STRING", name: "STRING", team_id: "STRING" },
   indexes: [{ columns: ["team_id"], name: "people_team_id_idx" }],
+  name: "people",
   primaryKey: "id",
-  tableName: "people",
+  row: PersonRow,
 })
 
 export async function benchEngine({ encrypted = false, rows, snapshotPolicy }) {
@@ -43,21 +57,21 @@ export async function benchEngine({ encrypted = false, rows, snapshotPolicy }) {
   })
 }
 
-export async function benchOrmSaveSingle(options) {
-  return await benchOrmWrite({
-    label: "orm save() single transactions",
+export async function benchTableUpsertSingle(options) {
+  return await benchTableWrite({
+    label: "table upsert() single transactions",
     options,
     write: async ({ people, rows }) => {
       for (const row of peopleRows(rows)) {
-        await people.save(row)
+        await people.upsert(row)
       }
     },
   })
 }
 
-export async function benchOrmInsertSingle(options) {
-  return await benchOrmWrite({
-    label: "orm insert() single transactions",
+export async function benchTableInsertSingle(options) {
+  return await benchTableWrite({
+    label: "table insert() single transactions",
     options,
     write: async ({ people, rows }) => {
       for (const row of peopleRows(rows)) {
@@ -67,9 +81,9 @@ export async function benchOrmInsertSingle(options) {
   })
 }
 
-export async function benchOrmInsertMany(options) {
-  return await benchOrmWrite({
-    label: "orm insertMany bulk transaction",
+export async function benchTableInsertMany(options) {
+  return await benchTableWrite({
+    label: "table insertMany bulk transaction",
     options,
     write: async ({ people, rows }) => {
       await people.insertMany(peopleRows(rows))
@@ -77,19 +91,19 @@ export async function benchOrmInsertMany(options) {
   })
 }
 
-export async function benchOrmSaveMany(options) {
-  return await benchOrmWrite({
-    label: "orm saveMany bulk transaction",
+export async function benchTableUpsertMany(options) {
+  return await benchTableWrite({
+    label: "table upsertMany bulk transaction",
     options,
     write: async ({ people, rows }) => {
-      await people.saveMany(peopleRows(rows))
+      await people.upsertMany(peopleRows(rows))
     },
   })
 }
 
-export async function benchOrmIndexedLookup(options) {
-  return await benchOrmWrite({
-    label: "orm indexed equality lookup",
+export async function benchTableIndexedLookup(options) {
+  return await benchTableWrite({
+    label: "table indexed equality lookup",
     options,
     write: async ({ people, rows }) => {
       await people.insertMany(peopleRows(rows))
@@ -152,31 +166,31 @@ export async function benchGitHubPlaintext(rowCount) {
   return result(`github plaintext tree commits (${prefix})`, rowCount, writeMs, queryMs, reopenMs)
 }
 
-async function benchOrmWrite({ label, options, write }) {
-  return await withRoot("gitdb-orm-bench-", async (root) => {
-    const dataSource = await ormDataSource(root, options.snapshotPolicy, true)
-    const people = dataSource.getRepository(Person)
+async function benchTableWrite({ label, options, write }) {
+  return await withRoot("gitdb-table-bench-", async (root) => {
+    const db = await tableDb(root, options.snapshotPolicy, true)
+    const people = db.table(Person)
     const writeMs = await time(async () => write({ people, rows: options.rows }))
     const queryMs = await time(async () => assertIndexedLookup(people))
     const reopenMs = await time(async () => {
-      const reopened = await ormDataSource(root, options.snapshotPolicy, false)
-      await assertOrmJoin(reopened, options.rows)
+      const reopened = await tableDb(root, options.snapshotPolicy, false)
+      await assertTableJoin(reopened, options.rows)
     })
     return result(label, options.rows, writeMs, queryMs, reopenMs)
   })
 }
 
-async function ormDataSource(root, snapshotPolicy, synchronize) {
-  const dataSource = await createGitDbDataSource({
-    entities: [Team, Person],
+async function tableDb(root, snapshotPolicy, syncSchema) {
+  const db = await GitDb.open({
     snapshotPolicy,
     store: new LocalPlaintextStore({ root }),
-    synchronize,
+    syncSchema,
+    tables: [Team, Person],
   })
-  if (synchronize) {
-    await seedTeams(dataSource.getRepository(Team))
+  if (syncSchema) {
+    await seedTeams(db.table(Team))
   }
-  return dataSource
+  return db
 }
 
 async function seedTeams(teams) {
@@ -217,14 +231,14 @@ function peopleRows(rowCount) {
 }
 
 async function assertIndexedLookup(people) {
-  const rows = await people.find({ where: { team_id: "t1" } })
+  const rows = await people.select({ team_id: "t1" })
   if (rows.length === 0 || rows.some((row) => row.team_id !== "t1")) {
     throw new Error("indexed lookup returned unexpected rows")
   }
 }
 
-async function assertOrmJoin(dataSource, rowCount) {
-  const rows = await dataSource.query(
+async function assertTableJoin(db, rowCount) {
+  const rows = await db.query(
     "SELECT people.name AS person, teams.name AS team FROM people JOIN teams ON people.team_id = teams.id ORDER BY people.name",
   )
   if (rows.length !== rowCount) {

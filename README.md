@@ -9,7 +9,7 @@ stores sync durable state through Git tree commits.
 
 ```text
 App code
-  -> GitDB DataSource / Repository
+  -> GitDB database + table handles
   -> Local SQL engine + equality indexes
   -> Manifest, mutation log, page snapshots, compaction
   -> GitHub repository for durable history and audit
@@ -26,7 +26,7 @@ Use GitDB when you want:
 
 - A database repository per project, for example `my-app-db`
 - Local query execution without per-query network round trips
-- A TypeORM-style `DataSource` and repository API included in the package
+- GitDB-native SQL and table APIs without a third-party adapter layer
 - Human-inspectable plaintext snapshots for public demos and reviewable data
 - Encrypted manifest and mutation logs for private local data
 - Auditable Git commits for agents, demos, content tools, config tools, and
@@ -40,8 +40,8 @@ multi-node coordination.
 
 | Area | Current behavior |
 | --- | --- |
-| App API | `createGitDbDataSource`, `defineEntity`, typed repositories |
-| ORM | `save`, `insert`, `insertMany`, `saveMany`, `find`, `findOne`, `delete` |
+| App API | `GitDb.open`, `openGitDb`, `defineTable`, typed table handles |
+| Table API | `insert`, `insertMany`, `upsert`, `upsertMany`, `select`, `first`, `deleteWhere` |
 | SQL engine | `CREATE TABLE`, `INSERT`, `DELETE`, `SELECT`, joins, grouping, ordering, aggregates |
 | Indexes | Rebuildable primary/equality indexes for simple equality lookup |
 | Storage | Local plaintext, local encrypted, GitHub plaintext, GitHub encrypted |
@@ -117,42 +117,47 @@ Install:
 npm install @3xhaust/gitdb
 ```
 
-Use the first-party repository API:
+Use the first-party table API:
 
 ```ts
-import { LocalPlaintextStore, createGitDbDataSource, defineEntity } from "@3xhaust/gitdb"
+import { defineTable, GitDb, LocalPlaintextStore } from "@3xhaust/gitdb"
+import { z } from "zod"
 
-type Person = {
-  readonly id: string
-  readonly name: string
-  readonly team_id: string
-}
+const PersonRow = z.object({
+  id: z.string(),
+  name: z.string(),
+  team_id: z.string(),
+})
 
-const PersonEntity = defineEntity<Person>({
+const Person = defineTable({
   columns: { id: "STRING", name: "STRING", team_id: "STRING" },
   indexes: [{ columns: ["team_id"], name: "people_team_id_idx" }],
+  name: "people",
   primaryKey: "id",
-  tableName: "people",
+  row: PersonRow,
 })
 
-const dataSource = await createGitDbDataSource({
-  entities: [PersonEntity],
+const db = await GitDb.open({
   store: new LocalPlaintextStore({ root: ".gitdb" }),
-  synchronize: true,
+  syncSchema: true,
+  tables: [Person],
 })
 
-const people = dataSource.getRepository(PersonEntity)
+const people = db.table(Person)
 await people.insertMany([
   { id: "p1", name: "Lin", team_id: "storage" },
   { id: "p2", name: "Ada", team_id: "runtime" },
 ])
-await people.saveMany([{ id: "p2", name: "Ada Lovelace", team_id: "runtime" }])
+await people.upsertMany([{ id: "p2", name: "Ada Lovelace", team_id: "runtime" }])
 
-const storagePeople = await people.find({ where: { team_id: "storage" } })
+const storagePeople = await people.select({ team_id: "storage" })
+const joined = await db.query(
+  "SELECT people.name FROM people WHERE people.team_id = 'storage'",
+)
 ```
 
-Secondary indexes are equality-only metadata on `defineEntity`. The runtime uses
-rebuilt equality indexes for simple `find({ where })` and `SELECT * ... WHERE`
+Secondary indexes are equality-only metadata on `defineTable`. The runtime uses
+rebuilt equality indexes for simple `select({ ... })` and `SELECT * ... WHERE`
 lookups when the query shape is safe; other SQL falls back to the local SQL
 engine.
 
@@ -216,12 +221,13 @@ Run the bundled example:
 corepack pnpm example
 ```
 
-This builds the package and runs the plaintext API example plus two encrypted
-API examples:
+This builds the package and runs the plaintext and encrypted GitHub-backed API
+examples against a separate database repository. Set `GITDB_GITHUB_OWNER`,
+`GITDB_GITHUB_TOKEN`, and `GITDB_KEY` first; `GITDB_GITHUB_REPO` defaults to
+`gitdb-example-db` and GitDB creates that repo when it is missing:
 
-- `examples/api-local`
+- `examples/api-plaintext`
 - `examples/api-encrypted`
-- `examples/api-encrypted-reopen`
 
 Run local benchmarks:
 

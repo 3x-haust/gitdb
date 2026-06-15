@@ -60,11 +60,11 @@ Runtime metadata:
 | --- | ---: | ---: | ---: | ---: | ---: |
 | local plaintext transaction batch | 250 | 1438.67 | 173.77 | 5.48 | 66.35 |
 | local encrypted transaction batch | 250 | 2173.42 | 115.03 | 0.73 | 41.65 |
-| orm save() single transactions | 250 | 12304.65 | 20.32 | 0.31 | 107.08 |
-| orm insert() single transactions | 250 | 8435.10 | 29.64 | 0.24 | 53.70 |
-| orm insertMany bulk transaction | 250 | 1049.41 | 238.23 | 0.13 | 55.53 |
-| orm saveMany bulk transaction | 250 | 2409.24 | 103.77 | 0.08 | 76.86 |
-| orm indexed equality lookup | 250 | 920.12 | 271.70 | 0.08 | 45.93 |
+| table upsert() single transactions | 250 | 12304.65 | 20.32 | 0.31 | 107.08 |
+| table insert() single transactions | 250 | 8435.10 | 29.64 | 0.24 | 53.70 |
+| table insertMany bulk transaction | 250 | 1049.41 | 238.23 | 0.13 | 55.53 |
+| table upsertMany bulk transaction | 250 | 2409.24 | 103.77 | 0.08 | 76.86 |
+| table indexed equality lookup | 250 | 920.12 | 271.70 | 0.08 | 45.93 |
 | local plaintext reopen checkpoint | 250 | 1142.73 | 218.77 | 0.74 | 36.38 |
 | local plaintext compaction | 250 | 105.46 | 2370.68 | 0.67 | 24.41 |
 
@@ -77,10 +77,10 @@ The same-row previous runtime baseline is stored in
 | --- | ---: | ---: | ---: | ---: | ---: |
 | local plaintext transaction batch | 173.14 | 173.77 | +0.36% | +0.36% | +83.37% |
 | local encrypted transaction batch | 328.09 | 115.03 | -64.94% | -185.23% | +83.04% |
-| orm indexed equality lookup | 46.49 | 271.70 | +484.44% | +82.89% | +93.88% |
+| table indexed equality lookup | 46.49 | 271.70 | +484.44% | +82.89% | +93.88% |
 
-The headline improvement is the first-party ORM path: indexed lookup plus bulk
-write setup now runs at 271.70 writes/s, a 5.84x speedup over the previous ORM
+The headline improvement is the first-party indexed table API path: indexed lookup plus bulk
+write setup now runs at 271.70 writes/s, a 5.84x speedup over the previous indexed table API
 baseline. Local plaintext write throughput is roughly flat with the previous
 raw baseline in this run, while query latency is still much lower. Local encrypted
 write throughput is currently slower than the older baseline because encryption
@@ -92,14 +92,14 @@ encrypted compaction remains future work.
 The single-row APIs remain in the benchmark because they show the cost of
 committing every row independently:
 
-| Path | Writes/s | Compared with save() |
+| Path | Writes/s | Compared with upsert() |
 | --- | ---: | ---: |
-| `save()` per row | 20.32 | 1.00x |
+| `upsert()` per row | 20.32 | 1.00x |
 | `insert()` per row | 29.64 | 1.46x |
 | `insertMany()` | 238.23 | 11.73x |
-| `saveMany()` | 103.77 | 5.11x |
+| `upsertMany()` | 103.77 | 5.11x |
 
-For application code, prefer `insertMany()` and `saveMany()` when a workflow can
+For application code, prefer `insertMany()` and `upsertMany()` when a workflow can
 commit a logical batch as one transaction.
 
 ## How To Read The Numbers
@@ -107,7 +107,7 @@ commit a logical batch as one transaction.
 - `writeMs` is the time spent on the scenario's write or maintenance operation.
 - `writesPerSecond` normalizes `rows / writeMs`.
 - `Query ms` is a join for engine scenarios and an indexed equality lookup for
-  ORM/index scenarios.
+  indexed table API/index scenarios.
 - `reopenMs` measures a fresh runtime opening the committed store and running
   the validation query.
 - The benchmark runner emits JSON metadata for Node, platform, CPU, repeat
@@ -119,10 +119,10 @@ commit a logical batch as one transaction.
 
 - local plaintext transaction batch
 - local encrypted transaction batch
-- ORM single-row `save()`
-- ORM single-row `insert()`
-- ORM `insertMany()`
-- ORM `saveMany()`
+- indexed table API single-row `upsert()`
+- indexed table API single-row `insert()`
+- indexed table API `insertMany()`
+- indexed table API `upsertMany()`
 - indexed equality lookup
 - reopen checkpoint
 - compaction

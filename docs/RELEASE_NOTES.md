@@ -14,7 +14,7 @@ Summary:
   runtime over repository-backed durability.
 - Adds store contract v2, manifest-gated batch commits, local writer locks,
   GitHub tree-commit sync, page snapshots, equality indexes, compaction, and a
-  first-party repository API with bulk write methods.
+  first-party table API with bulk write methods.
 - Publishes benchmark evidence, a rebuilt website, npm dry-run scripts, and a
   trusted publishing workflow that keeps live npm publish credential-gated.
 
@@ -38,7 +38,7 @@ shell over files. The runtime owns:
 - rebuildable primary and secondary equality indexes;
 - local plaintext compaction with checkpoint-first ordering;
 - GitHub Git Database tree, commit, and non-force ref update sync;
-- typed `DataSource` and repository APIs for app code.
+- typed `GitDb` and table APIs for app code.
 
 The public contract is documented in `docs/ENGINE_CONTRACT.md`,
 `docs/ARCHITECTURE.md`, `docs/API.md`, and `docs/MIGRATION.md`.
@@ -52,17 +52,17 @@ Benchmark evidence was refreshed on 2026-06-15 KST with
 | --- | ---: | ---: | ---: |
 | local plaintext transaction batch | 173.77 | 5.48 | 66.35 |
 | local encrypted transaction batch | 115.03 | 0.73 | 41.65 |
-| `save()` single transactions | 20.32 | 0.31 | 107.08 |
+| `upsert()` single transactions | 20.32 | 0.31 | 107.08 |
 | `insertMany()` bulk transaction | 238.23 | 0.13 | 55.53 |
 | indexed equality lookup | 271.70 | 0.08 | 45.93 |
 | local plaintext compaction | 2370.68 | 0.67 | 24.41 |
 
 Compared with the previous same-row baseline:
 
-- indexed ORM lookup improved from 46.49 writes/s to 271.70 writes/s
+- indexed table lookup improved from 46.49 writes/s to 271.70 writes/s
   (`+484.44%`, 5.84x);
-- `insertMany()` is 11.73x faster than per-row `save()`;
-- `saveMany()` is 5.11x faster than per-row `save()`;
+- `insertMany()` is 11.73x faster than per-row `upsert()`;
+- `upsertMany()` is 5.11x faster than per-row `upsert()`;
 - local plaintext write throughput is roughly flat in this run, but query
   latency improved sharply;
 - encrypted write throughput is slower while encrypted compaction remains a
@@ -75,10 +75,10 @@ Full data lives in `docs/BENCHMARKS.md`, `site/benchmark.json`, and
 
 Existing users should migrate toward the first-party runtime surface:
 
-- use `createGitDbDataSource`, `defineEntity`, and repositories from the root
+- use `GitDb.open`, `openGitDb`, `defineTable`, and table handles from the root
   package export;
-- prefer `insertMany()` or `saveMany()` for logical batches;
-- declare equality indexes in entity metadata when using frequent exact-match
+- prefer `insertMany()` or `upsertMany()` for logical batches;
+- declare equality indexes in table metadata when using frequent exact-match
   lookups;
 - treat visible snapshots, page files, and index files as derived data;
 - use `docs/MIGRATION.md` for manifest v1 to store contract v2 behavior.

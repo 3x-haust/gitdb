@@ -27,11 +27,14 @@ function render(data) {
   const scenarios = data.scenarios ?? []
   const comparisons = data.comparisons ?? []
   const local = findScenario(scenarios, "local-plaintext")
-  const saveSingle = findScenario(scenarios, "orm-save-single")
-  const insertMany = findScenario(scenarios, "orm-insert-many")
-  const indexed = findScenario(scenarios, "orm-indexed-lookup")
+  const upsertSingle = findScenario(scenarios, "table-upsert-single")
+  const insertMany = findScenario(scenarios, "table-insert-many")
+  const indexed = findScenario(scenarios, "table-indexed-lookup")
   setText("hero-raw-wps", formatNumber(local?.writesPerSecond))
-  setText("hero-bulk-delta", formatRatio(insertMany?.writesPerSecond, saveSingle?.writesPerSecond))
+  setText(
+    "hero-bulk-delta",
+    formatRatio(insertMany?.writesPerSecond, upsertSingle?.writesPerSecond),
+  )
   setText(
     "hero-index-ms",
     indexed?.joinMs === undefined ? "n/a" : `${formatNumber(indexed.joinMs)} ms`,
@@ -130,10 +133,10 @@ function bar(key, value, max) {
 }
 
 function barTone(key) {
-  if (key === "orm-insert-many" || key === "orm-indexed-lookup") {
+  if (key === "table-insert-many" || key === "table-indexed-lookup") {
     return "accent"
   }
-  if (key === "orm-save-single" || key === "orm-insert") {
+  if (key === "table-upsert-single" || key === "table-insert") {
     return "slow"
   }
   return "current"

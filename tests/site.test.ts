@@ -25,10 +25,10 @@ describe("website", () => {
       expect.arrayContaining([
         "local-plaintext",
         "local-encrypted",
-        "orm-save-single",
-        "orm-insert-many",
-        "orm-save-many",
-        "orm-indexed-lookup",
+        "table-upsert-single",
+        "table-insert-many",
+        "table-upsert-many",
+        "table-indexed-lookup",
         "reopen",
         "compaction",
       ]),
@@ -44,7 +44,7 @@ describe("website", () => {
 
     expect(workflow).toContain("path: site")
     expect(app).toContain("./benchmark.json")
-    expect(app).toContain("orm-indexed-lookup")
+    expect(app).toContain("table-indexed-lookup")
     expect(index).toContain("GitHub Repo + DB Runtime")
     expect(index).toContain("Guarantee Matrix")
     expect(index).toContain("Transactions")

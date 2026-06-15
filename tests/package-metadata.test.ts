@@ -101,16 +101,17 @@ describe("npm publish metadata", () => {
     const index = await readFile("src/index.ts", "utf8")
     const migration = await readFile("docs/MIGRATION.md", "utf8")
     const publicSymbols = [
-      "createGitDbDataSource",
-      "defineEntity",
-      "GitDbDataSource",
-      "GitDbRepository",
-      "GitDbEntityIndexDefinition",
+      "GitDb",
+      "openGitDb",
+      "defineTable",
+      "GitDbTable",
+      "GitDbTableIndexDefinition",
       "GitDbInsertResult",
-      "GitDbSaveManyResult",
+      "GitDbUpsertResult",
       "GitDbEngine",
       "LocalPlaintextStore",
       "LocalEncryptedStore",
+      "GitHubPlaintextStore",
       "GitHubEncryptedStore",
       "GitDbStore",
       "GitDbStoreV2",
