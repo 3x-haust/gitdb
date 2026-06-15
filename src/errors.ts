@@ -7,7 +7,11 @@ export class CryptoKeyError extends Error {
 }
 
 export class GitDbStorageError extends Error {
-  readonly name = "GitDbStorageError"
+  readonly name: string = "GitDbStorageError"
+}
+
+export class GitDbLockTimeoutError extends GitDbStorageError {
+  readonly name = "GitDbLockTimeoutError"
 }
 
 export class SqlExecutionError extends Error {
@@ -31,4 +35,8 @@ export class UnsupportedSqlError extends Error {
 
 export class ProtocolError extends Error {
   readonly name = "ProtocolError"
+}
+
+export class GitDbOrmError extends Error {
+  readonly name = "GitDbOrmError"
 }

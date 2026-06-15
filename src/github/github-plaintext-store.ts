@@ -3,40 +3,49 @@ import { GitDbStorageError } from "../errors.js"
 import {
   parsePlaintextManifest,
   parsePlaintextMutation,
-  parseVisibleTableRows,
-  parseVisibleTableSchema,
   segmentIdForSequence,
   stringifyPlaintext,
 } from "../storage/plaintext-codec.js"
-import type { GitDbStore } from "../storage/store.js"
+import {
+  type GitDbCommitBatch,
+  type GitDbCommitResult,
+  type GitDbStore,
+  storeCapabilities,
+} from "../storage/store.js"
+import { DEFAULT_VISIBLE_SNAPSHOT_PAGE_SIZE_BYTES } from "../storage/visible-pages.js"
 import type {
   GitDbManifest,
   PersistedMutation,
   SegmentId,
   VisibleDatabaseSnapshot,
 } from "../types.js"
+import { isGitHubNotFound } from "./errors.js"
+import type { GitHubTreeEntry } from "./git-database-client.js"
 import {
-  gitHubWriteError,
-  isGitHubConflict,
-  isGitHubNotFound,
-  isGitHubTransient,
-} from "./errors.js"
-import { ensureGitHubRepository } from "./repository.js"
+  githubVisibleSnapshotEntries,
+  readGitHubVisibleSnapshot,
+} from "./github-visible-snapshot.js"
+import { GitHubTreeCommitWriter } from "./tree-commit-writer.js"
 import { type GitHubConfig, GitHubDirectoryEntrySchema, GitHubFileSchema } from "./types.js"
-
-type WriteFileInput = {
-  readonly path: string
-  readonly message: string
-  readonly plaintext: unknown
-}
 
 const GITHUB_API_VERSION = "2022-11-28"
 
+export type GitHubPlaintextStoreOptions = {
+  readonly visibleSnapshotPageSizeBytes?: number
+}
+
 export class GitHubPlaintextStore implements GitDbStore {
+  readonly capabilities = storeCapabilities({
+    remote: true,
+    treeCommits: true,
+    visibleSnapshots: true,
+  })
   readonly #octokit: Octokit
   readonly #config: GitHubConfig
+  readonly #writer: GitHubTreeCommitWriter
+  readonly #visibleSnapshotPageSizeBytes: number
 
-  constructor(config: GitHubConfig) {
+  constructor(config: GitHubConfig, options: GitHubPlaintextStoreOptions = {}) {
     this.#octokit = new Octokit({
       auth: config.token,
       request: {
@@ -46,6 +55,9 @@ export class GitHubPlaintextStore implements GitDbStore {
       },
     })
     this.#config = config
+    this.#writer = new GitHubTreeCommitWriter(config, this.#octokit)
+    this.#visibleSnapshotPageSizeBytes =
+      options.visibleSnapshotPageSizeBytes ?? DEFAULT_VISIBLE_SNAPSHOT_PAGE_SIZE_BYTES
   }
 
   async readManifest(): Promise<GitDbManifest | null> {
@@ -54,21 +66,37 @@ export class GitHubPlaintextStore implements GitDbStore {
   }
 
   async writeManifest(manifest: GitDbManifest): Promise<void> {
-    await this.#writeFile({
+    await this.#commitTree({
+      entries: [plaintextEntry(`${this.#config.prefix}/manifest.json`, manifest)],
       message: "gitdb sync plaintext manifest",
-      path: `${this.#config.prefix}/manifest.json`,
-      plaintext: manifest,
     })
   }
 
   async appendMutation(mutation: PersistedMutation): Promise<SegmentId> {
     const id = segmentIdForSequence(mutation.sequence)
-    await this.#writeFile({
+    await this.#commitTree({
+      entries: [plaintextEntry(`${this.#config.prefix}/log/${id}.json`, mutation)],
       message: "gitdb sync plaintext segment",
-      path: `${this.#config.prefix}/log/${id}.json`,
-      plaintext: mutation,
     })
     return id
+  }
+
+  async commitBatch(batch: GitDbCommitBatch): Promise<GitDbCommitResult> {
+    const segments = batch.mutations.map((mutation) => segmentIdForSequence(mutation.sequence))
+    await this.#commitTree({
+      beforeAttempt: () => this.#assertManifestCompareAndSwap(batch.compareAndSwap),
+      entries: [
+        ...batch.mutations.map((mutation) =>
+          plaintextEntry(
+            `${this.#config.prefix}/log/${segmentIdForSequence(mutation.sequence)}.json`,
+            mutation,
+          ),
+        ),
+        plaintextEntry(`${this.#config.prefix}/manifest.json`, batch.manifest),
+      ],
+      message: `gitdb sync plaintext batch ${batch.manifest.sequence}`,
+    })
+    return { manifest: batch.manifest, segments }
   }
 
   async readMutations(segments: readonly SegmentId[]): Promise<readonly PersistedMutation[]> {
@@ -84,40 +112,22 @@ export class GitHubPlaintextStore implements GitDbStore {
   }
 
   async readVisibleSnapshot(): Promise<VisibleDatabaseSnapshot | null> {
-    const tableNames = await this.#readTableNames()
-    const tables = []
-    for (const tableName of tableNames) {
-      const schemaPayload = await this.#readNullable(
-        `${this.#config.prefix}/${tableName}/schema.json`,
-      )
-      const dataPayload = await this.#readNullable(`${this.#config.prefix}/${tableName}/data.json`)
-      if (schemaPayload !== null && dataPayload !== null) {
-        const schema = parseVisibleTableSchema(schemaPayload)
-        tables.push({
-          ...schema,
-          rows: parseVisibleTableRows(dataPayload),
-        })
-      }
-    }
-    return tables.length === 0 ? null : { tables }
+    return await readGitHubVisibleSnapshot({
+      prefix: this.#config.prefix,
+      readNullable: (path) => this.#readNullable(path),
+      readTableNames: () => this.#readTableNames(),
+    })
   }
 
   async writeVisibleSnapshot(snapshot: VisibleDatabaseSnapshot): Promise<void> {
-    for (const table of snapshot.tables) {
-      await this.#writeFile({
-        message: `gitdb sync ${table.name} schema`,
-        path: `${this.#config.prefix}/${table.name}/schema.json`,
-        plaintext: {
-          columns: table.columns,
-          name: table.name,
-        },
-      })
-      await this.#writeFile({
-        message: `gitdb sync ${table.name} data`,
-        path: `${this.#config.prefix}/${table.name}/data.json`,
-        plaintext: table.rows,
-      })
-    }
+    await this.#commitTree({
+      entries: githubVisibleSnapshotEntries(
+        this.#config.prefix,
+        snapshot,
+        this.#visibleSnapshotPageSizeBytes,
+      ),
+      message: `gitdb sync plaintext snapshot ${snapshot.sequence ?? "latest"}`,
+    })
   }
 
   async #readTableNames(): Promise<readonly string[]> {
@@ -166,79 +176,33 @@ export class GitHubPlaintextStore implements GitDbStore {
     }
   }
 
-  async #writeFile(input: WriteFileInput): Promise<void> {
-    let repositoryBootstrapped = false
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const existing = await this.#getExistingSha(input.path)
-      const request = this.#writeRequest(input, existing)
-      try {
-        await this.#octokit.repos.createOrUpdateFileContents(request)
-        return
-      } catch (error) {
-        if (isGitHubNotFound(error) && !repositoryBootstrapped) {
-          await ensureGitHubRepository(this.#octokit, this.#config)
-          repositoryBootstrapped = true
-          continue
-        }
-        if (isGitHubConflict(error)) {
-          continue
-        }
-        if (isGitHubTransient(error)) {
-          await sleep(500 * (attempt + 1))
-          continue
-        }
-        throw this.#writeError(input.path, error)
-      }
+  async #commitTree(input: {
+    readonly beforeAttempt?: () => Promise<void>
+    readonly entries: readonly GitHubTreeEntry[]
+    readonly message: string
+  }): Promise<void> {
+    if (input.entries.length === 0) {
+      return
     }
-    throw new GitDbStorageError(
-      `GitHub write conflict did not settle for ${this.#config.owner}/${this.#config.repo}@${this.#config.branch}:${input.path}`,
-    )
+    await this.#writer.commit(input)
   }
 
-  #writeRequest(
-    input: WriteFileInput,
-    existing: string | null,
-  ): Parameters<Octokit["repos"]["createOrUpdateFileContents"]>[0] {
-    return {
-      branch: this.#config.branch,
-      content: Buffer.from(stringifyPlaintext(input.plaintext), "utf8").toString("base64"),
-      message: input.message,
-      owner: this.#config.owner,
-      path: input.path,
-      repo: this.#config.repo,
-      ...(existing === null ? {} : { sha: existing }),
+  async #assertManifestCompareAndSwap(
+    compareAndSwap: GitDbCommitBatch["compareAndSwap"],
+  ): Promise<void> {
+    if (compareAndSwap === undefined) {
+      return
     }
-  }
-
-  #writeError(path: string, error: unknown): unknown {
-    const writeError = gitHubWriteError(this.#config, path, error)
-    return writeError ?? error
-  }
-
-  async #getExistingSha(path: string): Promise<string | null> {
-    try {
-      const response = await this.#octokit.repos.getContent({
-        owner: this.#config.owner,
-        repo: this.#config.repo,
-        path,
-        ref: this.#config.branch,
-      })
-      const parsed = GitHubFileSchema.safeParse(response.data)
-      if (!parsed.success) {
-        throw new GitDbStorageError(`GitHub path is not a file: ${path}`)
-      }
-      return parsed.data.sha
-    } catch (error) {
-      if (isGitHubNotFound(error)) {
-        return null
-      }
-      throw error
+    const current = await this.readManifest()
+    const currentSequence = current?.sequence ?? null
+    if (currentSequence !== compareAndSwap.expectedSequence) {
+      throw new GitDbStorageError(
+        `manifest compare-and-swap failed: expected sequence ${compareAndSwap.expectedSequence}, got ${currentSequence}`,
+      )
     }
   }
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
+function plaintextEntry(path: string, value: unknown): GitHubTreeEntry {
+  return { content: stringifyPlaintext(value), path }
 }

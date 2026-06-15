@@ -1,17 +1,41 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
 import { z } from "zod"
 import type { Cipher } from "../crypto/aes-gcm.js"
 import { GitDbStorageError } from "../errors.js"
-import { type GitDbManifest, type PersistedMutation, type SegmentId, segmentId } from "../types.js"
-import type { GitDbStore } from "./store.js"
+import {
+  type GitDbManifest,
+  type GitDbManifestMetadata,
+  type PersistedMutation,
+  type SegmentId,
+  segmentId,
+} from "../types.js"
+import { writeFileAtomically } from "./atomic-write.js"
+import { acquireLocalStoreLock } from "./local-lock.js"
+import {
+  commitBatchWithV1Store,
+  type GitDbCheckpoint,
+  type GitDbCommitBatch,
+  type GitDbCommitResult,
+  type GitDbLock,
+  type GitDbLockInput,
+  type GitDbStore,
+  type ManifestCompareAndSwap,
+  storeCapabilities,
+} from "./store.js"
 
 const ManifestSchema = z.object({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   sequence: z.number().int().nonnegative(),
   createdAt: z.string(),
   updatedAt: z.string(),
   logSegments: z.array(z.string()),
+  metadata: z
+    .object({
+      migratedFrom: z.literal(1).optional(),
+      storageEngine: z.literal("gitdb"),
+    })
+    .optional(),
 })
 
 const MutationSchema = z.object({
@@ -26,6 +50,7 @@ type LocalEncryptedStoreOptions = {
 }
 
 export class LocalEncryptedStore implements GitDbStore {
+  readonly capabilities = storeCapabilities({ atomicLocal: true, encrypted: true, locks: true })
   readonly #root: string
   readonly #cipher: Cipher
 
@@ -35,14 +60,24 @@ export class LocalEncryptedStore implements GitDbStore {
   }
 
   async readManifest(): Promise<GitDbManifest | null> {
-    const payload = await this.#readNullable(join(this.#root, "manifest.enc"))
+    const path = join(this.#root, "manifest.enc")
+    const payload = await this.#readNullable(path)
     if (payload === null) {
       return null
     }
-    const parsed = ManifestSchema.parse(JSON.parse(this.#cipher.open(payload).toString("utf8")))
-    return {
-      ...parsed,
-      logSegments: parsed.logSegments.map(segmentId),
+    try {
+      const parsed = ManifestSchema.parse(JSON.parse(this.#cipher.open(payload).toString("utf8")))
+      const manifest = {
+        createdAt: parsed.createdAt,
+        logSegments: parsed.logSegments.map(segmentId),
+        sequence: parsed.sequence,
+        updatedAt: parsed.updatedAt,
+        version: parsed.version,
+      }
+      const metadata = normalizeManifestMetadata(parsed.metadata)
+      return metadata === undefined ? manifest : { ...manifest, metadata }
+    } catch (error) {
+      throw manifestReadError(path, error)
     }
   }
 
@@ -69,10 +104,37 @@ export class LocalEncryptedStore implements GitDbStore {
     return mutations
   }
 
+  async commitBatch(batch: GitDbCommitBatch): Promise<GitDbCommitResult> {
+    const lock = await this.acquireLock({ timeoutMs: 0 })
+    try {
+      return await commitBatchWithV1Store(this, batch)
+    } finally {
+      await lock.release()
+    }
+  }
+
+  async compareAndSwapManifest(input: ManifestCompareAndSwap): Promise<boolean> {
+    const current = await this.readManifest()
+    if ((current?.sequence ?? null) !== input.expectedSequence) {
+      return false
+    }
+    await this.writeManifest(input.manifest)
+    return true
+  }
+
+  async acquireLock(input?: GitDbLockInput): Promise<GitDbLock> {
+    return await acquireLocalStoreLock(join(this.#root, "writer.lock"), input)
+  }
+
+  async writeCheckpoint(checkpoint: GitDbCheckpoint): Promise<void> {
+    await this.#writeEncrypted(join(this.#root, "checkpoint.enc"), {
+      sequence: checkpoint.sequence,
+    })
+  }
+
   async #writeEncrypted(path: string, value: unknown): Promise<void> {
-    await mkdir(dirname(path), { recursive: true })
     const plaintext = Buffer.from(JSON.stringify(value), "utf8")
-    await writeFile(path, this.#cipher.seal(plaintext), "utf8")
+    await writeFileAtomically(path, this.#cipher.seal(plaintext))
   }
 
   async #readNullable(path: string): Promise<string | null> {
@@ -85,4 +147,20 @@ export class LocalEncryptedStore implements GitDbStore {
       throw error
     }
   }
+}
+
+function manifestReadError(path: string, error: unknown): GitDbStorageError {
+  const detail = error instanceof Error ? error.message : String(error)
+  return new GitDbStorageError(`failed to read manifest at ${path}: ${detail}`)
+}
+
+function normalizeManifestMetadata(
+  metadata: { readonly migratedFrom?: 1 | undefined; readonly storageEngine: "gitdb" } | undefined,
+): GitDbManifestMetadata | undefined {
+  if (metadata === undefined) {
+    return undefined
+  }
+  return metadata.migratedFrom === undefined
+    ? { storageEngine: metadata.storageEngine }
+    : { migratedFrom: metadata.migratedFrom, storageEngine: metadata.storageEngine }
 }

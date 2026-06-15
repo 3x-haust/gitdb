@@ -1,0 +1,186 @@
+{
+  "baseline": {
+    "label": "previous runtime baseline",
+    "source": "docs/BENCHMARK_BASELINE.json"
+  },
+  "comparisons": [
+    {
+      "baseline": {
+        "joinMs": 32.97,
+        "label": "local plaintext visible snapshots",
+        "reopenMs": 140.05,
+        "rows": 250,
+        "writeMs": 1443.9,
+        "writesPerSecond": 173.14
+      },
+      "current": {
+        "joinMs": 8.939374999999927,
+        "label": "local plaintext transaction batch",
+        "reopenMs": 52.16433300000017,
+        "rows": 250,
+        "writeMs": 1136.0629589999999,
+        "writesPerSecond": 220.05822654411537
+      },
+      "joinMsChangePct": 72.88633606308788,
+      "key": "local plaintext",
+      "reopenMsChangePct": 62.753064619778534,
+      "rows": 250,
+      "scenario": "local plaintext transaction batch",
+      "writeMsChangePct": 21.31983108248495,
+      "writeSpeedup": 1.2709843279664745,
+      "writesPerSecondChangePct": 27.098432796647447
+    },
+    {
+      "baseline": {
+        "joinMs": 4.31,
+        "label": "local encrypted mutation log",
+        "reopenMs": 322.51,
+        "rows": 250,
+        "writeMs": 761.99,
+        "writesPerSecond": 328.09
+      },
+      "current": {
+        "joinMs": 1.0283750000007785,
+        "label": "local encrypted transaction batch",
+        "reopenMs": 93.31183300000066,
+        "rows": 250,
+        "writeMs": 2389.136959,
+        "writesPerSecond": 104.64029659674274
+      },
+      "joinMsChangePct": 76.1397911832766,
+      "key": "local encrypted",
+      "reopenMsChangePct": 71.06699544200158,
+      "rows": 250,
+      "scenario": "local encrypted transaction batch",
+      "writeMsChangePct": -213.5391486764918,
+      "writeSpeedup": 0.3189377810867224,
+      "writesPerSecondChangePct": -68.10622189132775
+    },
+    {
+      "baseline": {
+        "joinMs": 1.3,
+        "label": "orm local plaintext indexed lookup",
+        "reopenMs": 136.29,
+        "rows": 250,
+        "writeMs": 5377.34,
+        "writesPerSecond": 46.49
+      },
+      "current": {
+        "joinMs": 0.060459000000264496,
+        "label": "orm indexed equality lookup",
+        "reopenMs": 45.7231249999968,
+        "rows": 250,
+        "writeMs": 1015.2725830000018,
+        "writesPerSecond": 246.23929000552906
+      },
+      "joinMsChangePct": 95.34930769228734,
+      "key": "orm indexed lookup",
+      "reopenMsChangePct": 66.45159219311996,
+      "rows": 250,
+      "scenario": "orm indexed equality lookup",
+      "writeMsChangePct": 81.1194273934696,
+      "writeSpeedup": 5.296607657679695,
+      "writesPerSecondChangePct": 429.66076576796956
+    }
+  ],
+  "current": {
+    "label": "current working tree",
+    "metadata": {
+      "arch": "arm64",
+      "cpu": "Apple M5",
+      "generatedAt": "2026-06-15T01:19:50.686Z",
+      "node": "v24.11.0",
+      "platform": "darwin",
+      "release": "25.5.0",
+      "repeatCount": 1,
+      "rows": 250,
+      "warmupCount": 0
+    },
+    "source": ".gitdb/bench-current.json"
+  },
+  "generatedAt": "2026-06-15T01:19:50.749Z",
+  "headline": "Local plaintext writes are 1.27x of the previous runtime baseline",
+  "scenarios": [
+    {
+      "joinMs": 8.939374999999927,
+      "label": "local plaintext transaction batch",
+      "reopenMs": 52.16433300000017,
+      "rows": 250,
+      "writeMs": 1136.0629589999999,
+      "writesPerSecond": 220.05822654411537,
+      "key": "local-plaintext"
+    },
+    {
+      "joinMs": 1.0283750000007785,
+      "label": "local encrypted transaction batch",
+      "reopenMs": 93.31183300000066,
+      "rows": 250,
+      "writeMs": 2389.136959,
+      "writesPerSecond": 104.64029659674274,
+      "key": "local-encrypted"
+    },
+    {
+      "joinMs": 0.27866700000049605,
+      "label": "orm save() single transactions",
+      "reopenMs": 95.09941599999911,
+      "rows": 250,
+      "writeMs": 10266.896334000001,
+      "writesPerSecond": 24.350104634065158,
+      "key": "orm-save-single"
+    },
+    {
+      "joinMs": 0.3132499999992433,
+      "label": "orm insert() single transactions",
+      "reopenMs": 145.7625420000004,
+      "rows": 250,
+      "writeMs": 10403.6615,
+      "writesPerSecond": 24.030001360578677,
+      "key": "orm-insert"
+    },
+    {
+      "joinMs": 0.05662500000107684,
+      "label": "orm insertMany bulk transaction",
+      "reopenMs": 44.37445799999841,
+      "rows": 250,
+      "writeMs": 1868.581833999997,
+      "writesPerSecond": 133.79130389212614,
+      "key": "orm-insert-many"
+    },
+    {
+      "joinMs": 0.05783299999893643,
+      "label": "orm saveMany bulk transaction",
+      "reopenMs": 82.01083300000028,
+      "rows": 250,
+      "writeMs": 2459.1402080000007,
+      "writesPerSecond": 101.66154788031506,
+      "key": "orm-save-many"
+    },
+    {
+      "joinMs": 0.060459000000264496,
+      "label": "orm indexed equality lookup",
+      "reopenMs": 45.7231249999968,
+      "rows": 250,
+      "writeMs": 1015.2725830000018,
+      "writesPerSecond": 246.23929000552906,
+      "key": "orm-indexed-lookup"
+    },
+    {
+      "joinMs": 0.9968750000043656,
+      "label": "local plaintext reopen checkpoint",
+      "reopenMs": 153.98379199999908,
+      "rows": 250,
+      "writeMs": 1517.7509160000009,
+      "writesPerSecond": 164.71741006018925,
+      "key": "reopen"
+    },
+    {
+      "joinMs": 0.5746670000007725,
+      "label": "local plaintext compaction",
+      "reopenMs": 21.13479200000438,
+      "rows": 250,
+      "writeMs": 103.83299999999872,
+      "writesPerSecond": 2407.7123843094496,
+      "key": "compaction"
+    }
+  ]
+}

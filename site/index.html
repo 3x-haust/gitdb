@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitDB - GitHub repo plus database runtime</title>
+    <meta
+      name="description"
+      content="GitDB is a local database runtime with manifest-gated logs, page snapshots, equality indexes, compaction, and GitHub audit sync."
+    />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="GitDB home">
+        <span class="brand-mark">G</span>
+        <span>GitDB</span>
+      </a>
+      <nav class="nav" aria-label="Primary navigation">
+        <a href="#guarantees">Guarantees</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#runtime">Runtime</a>
+        <a href="#api">API</a>
+        <a href="https://github.com/3x-haust/gitdb">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero" aria-labelledby="hero-title">
+        <img class="hero-map" src="./assets/runtime-map.svg" alt="" aria-hidden="true" />
+        <div class="hero-inner">
+          <p class="eyebrow">GitHub Repo + DB Runtime</p>
+          <h1 id="hero-title">GitDB</h1>
+          <p class="lede">
+            A local transaction runtime, repository API, page snapshots,
+            equality indexes, and compaction layer that uses GitHub repositories
+            as durable audit storage.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="https://www.npmjs.com/package/@3xhaust/gitdb">
+              npm install
+            </a>
+            <a class="button secondary" href="https://github.com/3x-haust/gitdb">
+              View source
+            </a>
+            <a class="button ghost" href="https://github.com/3x-haust/gitdb/blob/main/docs/API.md">
+              API docs
+            </a>
+          </div>
+          <dl class="metric-strip" aria-label="Current benchmark highlights">
+            <div>
+              <dt>Local batch writes/s</dt>
+              <dd id="hero-raw-wps">loading</dd>
+            </div>
+            <div>
+              <dt>Bulk vs save()</dt>
+              <dd id="hero-bulk-delta">loading</dd>
+            </div>
+            <div>
+              <dt>Indexed lookup</dt>
+              <dd id="hero-index-ms">loading</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="guarantees" id="guarantees">
+        <div class="section-heading">
+          <p class="eyebrow">Guarantee Matrix</p>
+          <h2>Storage-engine boundaries are explicit.</h2>
+          <p>
+            GitDB is scoped as a single-writer local runtime with durable,
+            auditable repository sync. Derived data can be rebuilt; committed
+            logs and manifests are the source of truth.
+          </p>
+        </div>
+        <div class="matrix-wrap">
+          <table class="matrix-table">
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th>Current guarantee</th>
+                <th>Boundary</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Transactions</td>
+                <td>Serialized mutations become visible only after manifest advance.</td>
+                <td>In-process queue plus store commit boundary</td>
+              </tr>
+              <tr>
+                <td>Concurrency</td>
+                <td>Local single writer with stale lock recovery and multiple readers.</td>
+                <td>Not distributed multi-writer OLTP</td>
+              </tr>
+              <tr>
+                <td>Durability</td>
+                <td>Manifest-gated replay with checkpoint validation on reopen.</td>
+                <td>Manifest sequence and committed log segments</td>
+              </tr>
+              <tr>
+                <td>Snapshots</td>
+                <td>Plaintext page snapshots accelerate reopen and review.</td>
+                <td>Optimization; logs remain authoritative</td>
+              </tr>
+              <tr>
+                <td>Indexes</td>
+                <td>Equality indexes rebuild from committed rows and are ignored when stale.</td>
+                <td>Derived data for safe equality lookups</td>
+              </tr>
+              <tr>
+                <td>Compaction</td>
+                <td>Checkpoint first, manifest advance second, obsolete log deletion last.</td>
+                <td>Local plaintext store</td>
+              </tr>
+              <tr>
+                <td>GitHub sync</td>
+                <td>Remote writes use Git tree commits and non-force ref updates.</td>
+                <td>Audit storage, not SELECT hot path</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="benchmark-band" id="benchmarks">
+        <div class="section-heading">
+          <p class="eyebrow">Measured Performance</p>
+          <h2>Benchmarks include the slow path and the intended bulk path.</h2>
+          <p id="benchmark-meta">
+            Loading benchmark metadata.
+          </p>
+        </div>
+        <div class="comparison-grid" id="comparison-grid" aria-label="Previous baseline comparison">
+        </div>
+        <div class="benchmark-layout">
+          <div class="chart-panel" aria-label="Write throughput by scenario">
+            <div class="chart-axis">
+              <span>slower</span>
+              <span>faster</span>
+            </div>
+            <div id="chart-bars" class="chart-bars"></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Scenario</th>
+                  <th>Writes/s</th>
+                  <th>Write ms</th>
+                  <th>Query ms</th>
+                  <th>Reopen ms</th>
+                </tr>
+              </thead>
+              <tbody id="benchmark-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="runtime" id="runtime">
+        <div class="section-heading">
+          <p class="eyebrow">Runtime Shape</p>
+          <h2>GitHub stores history; GitDB owns the database runtime.</h2>
+        </div>
+        <div class="runtime-rail" aria-label="Runtime pipeline">
+          <article>
+            <span>01</span>
+            <h3>Repository API</h3>
+            <p>Entities, repositories, `insertMany()`, `saveMany()`, and direct SQL queries.</p>
+          </article>
+          <article>
+            <span>02</span>
+            <h3>Local engine</h3>
+            <p>SQL execution, serialized mutations, equality indexes, and reopen snapshots.</p>
+          </article>
+          <article>
+            <span>03</span>
+            <h3>Storage boundary</h3>
+            <p>Manifest-gated mutation logs, page snapshots, compaction, and encrypted files.</p>
+          </article>
+          <article>
+            <span>04</span>
+            <h3>Remote audit</h3>
+            <p>Git tree commits sync durable state without putting queries on the network path.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="api-band" id="api">
+        <div class="section-heading">
+          <p class="eyebrow">First-Party ORM</p>
+          <h2>Use repositories for app code and bulk methods for throughput.</h2>
+        </div>
+        <pre><code>import { LocalPlaintextStore, createGitDbDataSource, defineEntity } from "@3xhaust/gitdb"
+
+const Person = defineEntity({
+  tableName: "people",
+  primaryKey: "id",
+  columns: { id: "STRING", name: "STRING", team_id: "STRING" },
+  indexes: [{ name: "people_team_id_idx", columns: ["team_id"] }],
+})
+
+const dataSource = await createGitDbDataSource({
+  entities: [Person],
+  store: new LocalPlaintextStore({ root: ".gitdb" }),
+  synchronize: true,
+})
+
+const people = dataSource.getRepository(Person)
+await people.insertMany([{ id: "p1", name: "Ada", team_id: "runtime" }])
+await people.find({ where: { team_id: "runtime" } })</code></pre>
+      </section>
+    </main>
+
+    <footer>
+      <span class="footer-brand">GitDB</span>
+      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/BENCHMARKS.md">Benchmarks</a>
+      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/RELEASE.md">Release</a>
+      <a href="https://www.npmjs.com/package/@3xhaust/gitdb">npm</a>
+    </footer>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>

@@ -1,71 +1,131 @@
 # GitDB Benchmarks
 
-Benchmarks are intentionally split between local engine speed and GitHub sync
-speed. GitDB should feel fast because queries run against the local SQL engine;
-GitHub is the durable sync layer, not the per-query hot path.
+Benchmarks separate local execution from remote durability. Queries and planning
+run in the local runtime; GitHub is a durable sync and audit layer, not the
+per-query hot path.
 
-## Environment
+## Commands
 
-- Date: 2026-06-09 KST
-- Machine: Apple Silicon laptop, Node.js 20.19.1
-- Command: `pnpm benchmark`
-- GitHub command: `GITDB_BENCH_GITHUB_ROWS=2 pnpm benchmark:github`
-- Workload: create `teams` and `people`, insert rows, execute a join, reopen
-  the store where applicable.
+Run the current local benchmark:
 
-## Results
+```bash
+GITDB_BENCH_ROWS=250 corepack pnpm benchmark:evaluate
+```
 
-| Scenario | Rows | Write ms | Writes/s | Join ms | Reopen ms |
+Refresh website JSON and Markdown comparison evidence:
+
+```bash
+GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
+```
+
+Run release gates:
+
+```bash
+GITDB_BENCH_ROWS=250 corepack pnpm benchmark:gate
+GITDB_BENCH_ROWS=1000 corepack pnpm benchmark:gate
+```
+
+The 10k-row suite is available for manual investigation, but it is not a quick
+CI gate because single-row transaction scenarios intentionally take time:
+
+```bash
+GITDB_BENCH_ROWS=10000 corepack pnpm benchmark:gate
+```
+
+Optional live GitHub storage benchmarking remains credential-gated:
+
+```bash
+GITDB_BENCH_GITHUB_ROWS=8 corepack pnpm benchmark:github
+```
+
+## Current Evidence
+
+Captured on 2026-06-15 KST with:
+
+```bash
+GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
+```
+
+Runtime metadata:
+
+| Field | Value |
+| --- | --- |
+| Node | v24.11.0 |
+| Platform | darwin arm64 |
+| CPU | Apple M5 |
+| Repeat | 1 |
+| Warmup | 0 |
+
+| Scenario | Rows | Write ms | Writes/s | Query ms | Reopen ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| local plaintext visible snapshots | 250 | 1443.90 | 173.14 | 32.97 | 140.05 |
-| local encrypted mutation log | 250 | 761.99 | 328.09 | 4.31 | 322.51 |
-| postgres facade over local encrypted | 250 | 987.93 | 253.05 | 19.74 | 0.00 |
-| github plaintext contents api | 2 | 14157.49 | 0.14 | 6.70 | 1812.62 |
+| local plaintext transaction batch | 250 | 1438.67 | 173.77 | 5.48 | 66.35 |
+| local encrypted transaction batch | 250 | 2173.42 | 115.03 | 0.73 | 41.65 |
+| orm save() single transactions | 250 | 12304.65 | 20.32 | 0.31 | 107.08 |
+| orm insert() single transactions | 250 | 8435.10 | 29.64 | 0.24 | 53.70 |
+| orm insertMany bulk transaction | 250 | 1049.41 | 238.23 | 0.13 | 55.53 |
+| orm saveMany bulk transaction | 250 | 2409.24 | 103.77 | 0.08 | 76.86 |
+| orm indexed equality lookup | 250 | 920.12 | 271.70 | 0.08 | 45.93 |
+| local plaintext reopen checkpoint | 250 | 1142.73 | 218.77 | 0.74 | 36.38 |
+| local plaintext compaction | 250 | 105.46 | 2370.68 | 0.67 | 24.41 |
 
-## Interpretation
+## Previous Baseline Comparison
 
-Local writes are already usable for development workloads. The PostgreSQL wire
-facade adds modest overhead while preserving normal ORM connectivity.
+The same-row previous runtime baseline is stored in
+`docs/BENCHMARK_BASELINE.json`. Current comparison:
 
-GitHub Contents API writes are not acceptable as the hot write path. The current
-GitHub plaintext mode writes multiple files per SQL mutation: log segment,
-manifest, visible schema, and visible data. During benchmarking, GitHub also
-returned transient 500/502 responses under repeated Contents API writes. GitDB
-now retries those transient write failures, but the result confirms that direct
-per-mutation GitHub writes are a demo path, not the final architecture.
+| Scenario | Previous writes/s | Current writes/s | Change | Write ms change | Query ms change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| local plaintext transaction batch | 173.14 | 173.77 | +0.36% | +0.36% | +83.37% |
+| local encrypted transaction batch | 328.09 | 115.03 | -64.94% | -185.23% | +83.04% |
+| orm indexed equality lookup | 46.49 | 271.70 | +484.44% | +82.89% | +93.88% |
 
-## Performance Plan
+The headline improvement is the first-party ORM path: indexed lookup plus bulk
+write setup now runs at 271.70 writes/s, a 5.84x speedup over the previous ORM
+baseline. Local plaintext write throughput is roughly flat with the previous
+raw baseline in this run, while query latency is still much lower. Local encrypted
+write throughput is currently slower than the older baseline because encryption
+still writes per-segment ciphertext; query and reopen latency improved, and
+encrypted compaction remains future work.
 
-1. Add a local write buffer.
-   Return success after local WAL fsync in `fast` mode, then sync GitHub in the
-   background.
+## Bulk API Delta
 
-2. Batch GitHub commits.
-   Replace per-file Contents API writes with Git Database tree commits, so one
-   transaction can update log, manifest, indexes, and visible snapshots in a
-   single Git commit.
+The single-row APIs remain in the benchmark because they show the cost of
+committing every row independently:
 
-3. Snapshot less often.
-   Keep mutation logs per write, but refresh visible `table/data.json` on a
-   timer, row threshold, or explicit `gitdb sync` command.
+| Path | Writes/s | Compared with save() |
+| --- | ---: | ---: |
+| `save()` per row | 20.32 | 1.00x |
+| `insert()` per row | 29.64 | 1.46x |
+| `insertMany()` | 238.23 | 11.73x |
+| `saveMany()` | 103.77 | 5.11x |
 
-4. Write table deltas.
-   Store public rows as `table/rows/<primary-key>.json` or chunked pages, then
-   rebuild `data.json` as a dashboard artifact. This avoids rewriting the whole
-   table for every insert.
+For application code, prefer `insertMany()` and `saveMany()` when a workflow can
+commit a logical batch as one transaction.
 
-5. Add local indexes.
-   Maintain primary and secondary indexes in local cache so joins and filters do
-   not scan every visible row.
+## How To Read The Numbers
 
-6. Add cold-start manifests.
-   Include table snapshot versions in `manifest.json` so startup can skip
-   directory listing and unchanged table reads.
+- `writeMs` is the time spent on the scenario's write or maintenance operation.
+- `writesPerSecond` normalizes `rows / writeMs`.
+- `Query ms` is a join for engine scenarios and an indexed equality lookup for
+  ORM/index scenarios.
+- `reopenMs` measures a fresh runtime opening the committed store and running
+  the validation query.
+- The benchmark runner emits JSON metadata for Node, platform, CPU, repeat
+  count, warmup count, and row count.
 
-7. Separate durability modes.
-   Keep `fast` as local-durable/background-GitHub and add `strong` for blocking
-   until the GitHub commit lands.
+## Benchmark Gate
 
-8. Add benchmark gates.
-   Track local 1k/10k row writes, joins, reopen time, GitHub 10-row sync, and
-   GitHub batch sync once tree commits land.
+`benchmark:gate` validates:
+
+- local plaintext transaction batch
+- local encrypted transaction batch
+- ORM single-row `save()`
+- ORM single-row `insert()`
+- ORM `insertMany()`
+- ORM `saveMany()`
+- indexed equality lookup
+- reopen checkpoint
+- compaction
+
+It also validates positive finite numeric fields, conservative latency
+thresholds, and repeat metadata when a JSON evidence envelope is provided.

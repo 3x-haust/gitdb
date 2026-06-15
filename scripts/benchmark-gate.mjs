@@ -1,0 +1,212 @@
+import { execFile } from "node:child_process"
+import { readFile } from "node:fs/promises"
+import { promisify } from "node:util"
+
+const execFileAsync = promisify(execFile)
+
+const CURRENT_REQUIRED_SCENARIOS = [
+  "local-plaintext",
+  "local-encrypted",
+  "orm-save-single",
+  "orm-insert",
+  "orm-insert-many",
+  "orm-save-many",
+  "orm-indexed-lookup",
+  "reopen",
+  "compaction",
+]
+
+const COMPLETE_REQUIRED_SCENARIOS = CURRENT_REQUIRED_SCENARIOS
+
+const THRESHOLDS = {
+  joinMs: 30_000,
+  reopenMs: 60_000,
+  writeMs: 120_000,
+  writesPerSecond: 0.01,
+}
+
+main().catch((error) => {
+  const message = error instanceof Error ? error.message : String(error)
+  console.error(`benchmark gate failed: ${message}`)
+  process.exitCode = 1
+})
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2))
+  const text =
+    options.input === undefined ? await runLocalBenchmark() : await readFile(options.input, "utf8")
+  const evidence = parseEvidence(text)
+  const required =
+    options.profile === "complete" ? COMPLETE_REQUIRED_SCENARIOS : CURRENT_REQUIRED_SCENARIOS
+  const rowsByKey = new Map(evidence.results.map((row) => [scenarioKey(row.label), row]))
+  const checked = []
+
+  for (const key of required) {
+    const row = rowsByKey.get(key)
+    if (row === undefined) {
+      throw new Error(`missing scenario: ${key}`)
+    }
+    checkThresholds(key, row)
+    checked.push(key)
+  }
+
+  process.stdout.write(
+    [
+      "benchmark gate passed",
+      `profile: ${options.profile}`,
+      `repeat count: ${evidence.metadata.repeatCount}`,
+      `checked scenarios: ${checked.join(", ")}`,
+    ].join("\n"),
+  )
+  process.stdout.write("\n")
+}
+
+function parseArgs(args) {
+  const options = { input: undefined, profile: "current" }
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index]
+    if (arg === "--input") {
+      options.input = requiredValue(args, index, arg)
+      index += 1
+      continue
+    }
+    if (arg === "--profile") {
+      options.profile = profileValue(requiredValue(args, index, arg))
+      index += 1
+      continue
+    }
+    throw new Error(`unknown argument: ${arg}`)
+  }
+  return options
+}
+
+function requiredValue(args, index, flag) {
+  const value = args[index + 1]
+  if (value === undefined || value.startsWith("--")) {
+    throw new Error(`${flag} requires a value`)
+  }
+  return value
+}
+
+function profileValue(value) {
+  if (value === "current" || value === "complete") {
+    return value
+  }
+  throw new Error("--profile must be current or complete")
+}
+
+async function runLocalBenchmark() {
+  const { stdout } = await execFileAsync(process.execPath, ["scripts/benchmark.mjs", "--json"], {
+    env: process.env,
+    maxBuffer: 10 * 1024 * 1024,
+  })
+  return stdout
+}
+
+function parseEvidence(text) {
+  const parsed = JSON.parse(text)
+  const rows = benchmarkRows(parsed)
+  return {
+    metadata: Array.isArray(parsed) ? { repeatCount: 1 } : metadata(parsed.metadata),
+    results: rows.map((row) => normalizeRow(row)),
+  }
+}
+
+function benchmarkRows(parsed) {
+  if (Array.isArray(parsed)) {
+    return parsed
+  }
+  if (typeof parsed !== "object" || parsed === null) {
+    throw new Error("benchmark JSON must be an array or contain a results array")
+  }
+  if (Array.isArray(parsed.results)) {
+    return parsed.results
+  }
+  if (Array.isArray(parsed.scenarios)) {
+    return parsed.scenarios
+  }
+  throw new Error("benchmark JSON must be an array or contain a results array")
+}
+
+function metadata(value) {
+  if (value === undefined) {
+    return { repeatCount: 1 }
+  }
+  if (typeof value !== "object" || value === null) {
+    throw new Error("metadata must be an object")
+  }
+  const repeatCount = Number(value.repeatCount)
+  if (!Number.isInteger(repeatCount) || repeatCount <= 0) {
+    throw new Error("metadata.repeatCount must be a positive integer")
+  }
+  return { repeatCount }
+}
+
+function normalizeRow(value) {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("benchmark row must be an object")
+  }
+  return {
+    joinMs: positiveFiniteNumber(value.joinMs, "joinMs"),
+    label: label(value.label),
+    reopenMs: positiveFiniteNumber(value.reopenMs, "reopenMs"),
+    rows: positiveInteger(value.rows, "rows"),
+    writeMs: positiveFiniteNumber(value.writeMs, "writeMs"),
+    writesPerSecond: positiveFiniteNumber(value.writesPerSecond, "writesPerSecond"),
+  }
+}
+
+function label(value) {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new Error("label must be a non-empty string")
+  }
+  return value
+}
+
+function positiveInteger(value, field) {
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new Error(`${field} must be a positive integer`)
+  }
+  return parsed
+}
+
+function positiveFiniteNumber(value, field) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(`${field} must be a positive number`)
+  }
+  return parsed
+}
+
+function scenarioKey(label) {
+  const normalized = label.toLowerCase()
+  if (normalized.includes("save()")) return "orm-save-single"
+  if (normalized.includes("insertmany") || normalized.includes("insert many"))
+    return "orm-insert-many"
+  if (normalized.includes("savemany") || normalized.includes("save many")) return "orm-save-many"
+  if (normalized.includes("insert()")) return "orm-insert"
+  if (normalized.includes("indexed")) return "orm-indexed-lookup"
+  if (normalized.includes("compaction")) return "compaction"
+  if (normalized.includes("reopen checkpoint")) return "reopen"
+  if (normalized.startsWith("local plaintext")) return "local-plaintext"
+  if (normalized.startsWith("local encrypted")) return "local-encrypted"
+  return normalized.replaceAll(/\s+/g, "-")
+}
+
+function checkThresholds(key, row) {
+  if (row.writeMs > THRESHOLDS.writeMs) {
+    throw new Error(`${key} writeMs ${row.writeMs} exceeds ${THRESHOLDS.writeMs}`)
+  }
+  if (row.joinMs > THRESHOLDS.joinMs) {
+    throw new Error(`${key} joinMs ${row.joinMs} exceeds ${THRESHOLDS.joinMs}`)
+  }
+  if (row.reopenMs > THRESHOLDS.reopenMs) {
+    throw new Error(`${key} reopenMs ${row.reopenMs} exceeds ${THRESHOLDS.reopenMs}`)
+  }
+  if (row.writesPerSecond < THRESHOLDS.writesPerSecond) {
+    throw new Error(
+      `${key} writesPerSecond ${row.writesPerSecond} is below ${THRESHOLDS.writesPerSecond}`,
+    )
+  }
+}

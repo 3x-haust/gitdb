@@ -43,9 +43,11 @@
       "!node_modules",
       "!dist",
       "!coverage",
+      "!evidence",
       "!.gitdb-example-public",
-      "!.omx",
-      "!examples/express-prisma/generated"
+      "!.claude",
+      "!.omc",
+      "!.omx"
     ]
   },
   "overrides": [
