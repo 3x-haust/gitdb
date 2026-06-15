@@ -50,21 +50,21 @@ Benchmark evidence was refreshed on 2026-06-15 KST with
 
 | Scenario | Writes/s | Query ms | Reopen ms |
 | --- | ---: | ---: | ---: |
-| local plaintext transaction batch | 159.26 | 8.77 | 166.59 |
-| local encrypted transaction batch | 120.94 | 0.69 | 40.60 |
-| `save()` single transactions | 25.70 | 0.29 | 122.59 |
-| `insertMany()` bulk transaction | 196.73 | 0.19 | 75.81 |
-| indexed equality lookup | 178.02 | 0.11 | 61.00 |
-| local plaintext compaction | 2053.54 | 0.74 | 24.09 |
+| local plaintext transaction batch | 173.77 | 5.48 | 66.35 |
+| local encrypted transaction batch | 115.03 | 0.73 | 41.65 |
+| `save()` single transactions | 20.32 | 0.31 | 107.08 |
+| `insertMany()` bulk transaction | 238.23 | 0.13 | 55.53 |
+| indexed equality lookup | 271.70 | 0.08 | 45.93 |
+| local plaintext compaction | 2370.68 | 0.67 | 24.41 |
 
 Compared with the previous same-row baseline:
 
-- indexed ORM lookup improved from 46.49 writes/s to 178.02 writes/s
-  (`+282.91%`, 3.83x);
-- `insertMany()` is 7.66x faster than per-row `save()`;
-- `saveMany()` is 3.33x faster than per-row `save()`;
-- local plaintext write throughput is slightly lower in this run, but query
-  latency improved;
+- indexed ORM lookup improved from 46.49 writes/s to 271.70 writes/s
+  (`+484.44%`, 5.84x);
+- `insertMany()` is 11.73x faster than per-row `save()`;
+- `saveMany()` is 5.11x faster than per-row `save()`;
+- local plaintext write throughput is roughly flat in this run, but query
+  latency improved sharply;
 - encrypted write throughput is slower while encrypted compaction remains a
   future storage-engine task.
 

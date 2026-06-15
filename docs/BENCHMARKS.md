@@ -58,15 +58,15 @@ Runtime metadata:
 
 | Scenario | Rows | Write ms | Writes/s | Query ms | Reopen ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| local plaintext transaction batch | 250 | 1569.75 | 159.26 | 8.77 | 166.59 |
-| local encrypted transaction batch | 250 | 2067.14 | 120.94 | 0.69 | 40.60 |
-| orm save() single transactions | 250 | 9728.13 | 25.70 | 0.29 | 122.59 |
-| orm insert() single transactions | 250 | 7883.98 | 31.71 | 0.21 | 48.43 |
-| orm insertMany bulk transaction | 250 | 1270.77 | 196.73 | 0.19 | 75.81 |
-| orm saveMany bulk transaction | 250 | 2918.09 | 85.67 | 0.13 | 148.51 |
-| orm indexed equality lookup | 250 | 1404.37 | 178.02 | 0.11 | 61.00 |
-| local plaintext reopen checkpoint | 250 | 1289.81 | 193.83 | 2.79 | 320.73 |
-| local plaintext compaction | 250 | 121.74 | 2053.54 | 0.74 | 24.09 |
+| local plaintext transaction batch | 250 | 1438.67 | 173.77 | 5.48 | 66.35 |
+| local encrypted transaction batch | 250 | 2173.42 | 115.03 | 0.73 | 41.65 |
+| orm save() single transactions | 250 | 12304.65 | 20.32 | 0.31 | 107.08 |
+| orm insert() single transactions | 250 | 8435.10 | 29.64 | 0.24 | 53.70 |
+| orm insertMany bulk transaction | 250 | 1049.41 | 238.23 | 0.13 | 55.53 |
+| orm saveMany bulk transaction | 250 | 2409.24 | 103.77 | 0.08 | 76.86 |
+| orm indexed equality lookup | 250 | 920.12 | 271.70 | 0.08 | 45.93 |
+| local plaintext reopen checkpoint | 250 | 1142.73 | 218.77 | 0.74 | 36.38 |
+| local plaintext compaction | 250 | 105.46 | 2370.68 | 0.67 | 24.41 |
 
 ## Previous Baseline Comparison
 
@@ -75,14 +75,14 @@ The same-row previous runtime baseline is stored in
 
 | Scenario | Previous writes/s | Current writes/s | Change | Write ms change | Query ms change |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| local plaintext transaction batch | 173.14 | 159.26 | -8.02% | -8.72% | +73.40% |
-| local encrypted transaction batch | 328.09 | 120.94 | -63.14% | -171.28% | +83.92% |
-| orm indexed equality lookup | 46.49 | 178.02 | +282.91% | +73.88% | +91.82% |
+| local plaintext transaction batch | 173.14 | 173.77 | +0.36% | +0.36% | +83.37% |
+| local encrypted transaction batch | 328.09 | 115.03 | -64.94% | -185.23% | +83.04% |
+| orm indexed equality lookup | 46.49 | 271.70 | +484.44% | +82.89% | +93.88% |
 
 The headline improvement is the first-party ORM path: indexed lookup plus bulk
-write setup now runs at 178.02 writes/s, a 3.83x speedup over the previous ORM
-baseline. Local plaintext write throughput is slightly below the previous raw
-baseline in this run, while query latency is still much lower. Local encrypted
+write setup now runs at 271.70 writes/s, a 5.84x speedup over the previous ORM
+baseline. Local plaintext write throughput is roughly flat with the previous
+raw baseline in this run, while query latency is still much lower. Local encrypted
 write throughput is currently slower than the older baseline because encryption
 still writes per-segment ciphertext; query and reopen latency improved, and
 encrypted compaction remains future work.
@@ -94,10 +94,10 @@ committing every row independently:
 
 | Path | Writes/s | Compared with save() |
 | --- | ---: | ---: |
-| `save()` per row | 25.70 | 1.00x |
-| `insert()` per row | 31.71 | 1.23x |
-| `insertMany()` | 196.73 | 7.66x |
-| `saveMany()` | 85.67 | 3.33x |
+| `save()` per row | 20.32 | 1.00x |
+| `insert()` per row | 29.64 | 1.46x |
+| `insertMany()` | 238.23 | 11.73x |
+| `saveMany()` | 103.77 | 5.11x |
 
 For application code, prefer `insertMany()` and `saveMany()` when a workflow can
 commit a logical batch as one transaction.
