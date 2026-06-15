@@ -204,8 +204,8 @@ GITDB_GITHUB_TOKEN=github_token_with_contents_write_access
 ## 예제
 
 레포에는 실제 GitHub DB repository에 쓰는 예제를 두 개만 둡니다. 둘 다
-browser-compatible `fetch` store를 써서 extension/static app과 같은 구조를
-보여줍니다:
+browser-compatible GitHub store adapter를 설정한 뒤 GitDB table API만 사용합니다.
+그래서 extension/static app과 같은 구조를 보여줍니다:
 
 - `examples/api-plaintext`
 - `examples/api-encrypted`

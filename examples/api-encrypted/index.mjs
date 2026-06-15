@@ -37,13 +37,6 @@ await accounts.upsertMany([
   { id: "acct_2", status: "active", tier: "pro" },
 ])
 
-const remoteManifestPath = `${config.prefix}/manifest.enc`
-const remotePayload = await readGitHubFile(config, remoteManifestPath)
-const leaksPlaintext = remotePayload.includes("acct_1") || remotePayload.includes("active")
-if (leaksPlaintext) {
-  throw new Error("encrypted GitHub example leaked plaintext into the remote manifest")
-}
-
 const activeAccounts = await readRowsFromGitHub(async () => {
   const verificationDb = await GitDb.open({
     store: new GitHubFetchEncryptedStore(config, cipher),
@@ -55,11 +48,10 @@ const activeAccounts = await readRowsFromGitHub(async () => {
 const summary = {
   activeAccounts,
   branch: config.branch,
+  encryption: "web-aes-gcm",
   example: "api-encrypted",
-  leaksPlaintext,
   mode: "github-encrypted",
   prefix: config.prefix,
-  remoteManifestPath,
   remoteVerified: true,
   repo: `${config.owner}/${config.repo}`,
   status: "ok",
@@ -84,34 +76,6 @@ function requiredEnv(name, fallback) {
     throw new Error(`${name} is required for GitHub-backed examples`)
   }
   return value
-}
-
-async function readGitHubFile(config, path) {
-  const response = await fetch(githubContentsUrl(config, path), {
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${config.token}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-  })
-  if (!response.ok) {
-    throw new Error(`GitHub path read failed for ${path}: ${response.status}`)
-  }
-
-  const payload = await response.json()
-  if (Array.isArray(payload) || payload.type !== "file" || typeof payload.content !== "string") {
-    throw new Error(`GitHub path is not a file: ${path}`)
-  }
-  return Buffer.from(payload.content, "base64").toString("utf8")
-}
-
-function githubContentsUrl(config, path) {
-  const encodedPath = path
-    .split("/")
-    .map((part) => encodeURIComponent(part))
-    .join("/")
-  const ref = encodeURIComponent(config.branch)
-  return `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${encodedPath}?ref=${ref}`
 }
 
 async function readRowsFromGitHub(selectRows, expectedCount) {

@@ -1,247 +1,208 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GitDB - GitHub as an application database</title>
+    <title>GitDB - GitHub 기반 서버리스 RDB</title>
     <meta
-      id="meta-description"
       name="description"
-      content="GitDB is a serverless RDB-like database that stores application data in a GitHub repository."
+      content="GitDB는 서버리스 앱이 GitHub 저장소를 작은 관계형 데이터베이스처럼 쓰게 해주는 데이터베이스입니다."
     />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="#top" aria-label="GitDB home">
+      <a class="brand" href="#top" aria-label="GitDB 홈">
         <span class="brand-mark">G</span>
         <span>GitDB</span>
       </a>
-      <nav class="nav" aria-label="Primary navigation">
-        <a href="#guarantees" data-i18n="nav.guarantees">Guarantees</a>
-        <a href="#benchmarks" data-i18n="nav.benchmarks">Benchmarks</a>
-        <a href="#serverless" data-i18n="nav.serverless">Serverless</a>
-        <a href="https://github.com/3x-haust/gitdb" data-i18n="nav.github">GitHub</a>
+      <nav aria-label="주요 이동">
+        <a href="#flow">동작 방식</a>
+        <a href="#benchmarks">벤치마크</a>
+        <a href="#limits">한계</a>
+        <a href="https://github.com/3x-haust/gitdb">GitHub</a>
       </nav>
-      <div class="language-switch" role="group" aria-label="Language" data-i18n-aria-label="language.label">
-        <button type="button" data-language-option="en" aria-pressed="true">EN</button>
-        <button type="button" data-language-option="ko" aria-pressed="false">한국어</button>
-      </div>
     </header>
 
     <main id="top">
       <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-inner hero-grid">
-          <div class="hero-copy">
-            <p class="eyebrow" data-i18n="hero.eyebrow">Serverless RDB on GitHub</p>
-            <h1 id="hero-title">GitDB</h1>
-            <p class="lede" data-i18n="hero.lede">
-              GitDB lets a serverless app use a GitHub repository like a small relational database:
-              tables, SQL-style reads, transactions, optional encryption, and real Git commits.
-            </p>
-            <div class="actions">
-              <a class="button primary" href="https://www.npmjs.com/package/@3xhaust/gitdb" data-i18n="actions.install">
-                npm install
-              </a>
-              <a class="button secondary" href="https://github.com/3x-haust/gitdb" data-i18n="actions.source">
-                View source
-              </a>
+        <div class="hero-copy">
+          <p class="eyebrow">GitHub 기반 서버리스 RDB</p>
+          <h1 id="hero-title">
+            <span>DB 서버 없이,</span>
+            <span>GitHub repo를</span>
+            <span>데이터베이스로.</span>
+          </h1>
+          <p class="lede">
+            GitDB는 extension, static app, agent, 작은 tool이 table, SQL식 조회,
+            transaction, index, 선택적 암호화를 GitHub commit 위에서 쓰게 해줍니다.
+          </p>
+          <div class="hero-actions">
+            <a class="button primary" href="https://www.npmjs.com/package/@3xhaust/gitdb">npm install</a>
+            <a class="button secondary" href="docs/BENCHMARKS.md">벤치마크 보기</a>
+          </div>
+        </div>
+
+        <aside class="hero-visual" aria-label="GitDB repository 구조와 현재 벤치마크">
+          <div class="repo-heading">
+            <span>repository database</span>
+            <strong>my-app-db</strong>
+          </div>
+          <ol class="repo-files">
+            <li>gitdb/v1/manifest.json</li>
+            <li>gitdb/v1/log/00000000000000000001.json</li>
+            <li>gitdb/v1/log/00000000000000000002.enc</li>
+            <li>gitdb/v1/todos/pages/000000.json</li>
+          </ol>
+          <dl class="hero-metrics">
+            <div>
+              <dt>GitHub writes/s</dt>
+              <dd id="hero-github-writes">loading</dd>
             </div>
-            <ul class="proof-list" aria-label="GitDB proof points">
-              <li>
-                <strong data-i18n="hero.proof.local.title">No database server</strong>
-                <span data-i18n="hero.proof.local.body">
-                  Serverless apps write to GitHub directly; there is no hosted database process to run.
-                </span>
-              </li>
-              <li>
-                <strong data-i18n="hero.proof.api.title">RDB-like behavior</strong>
-                <span data-i18n="hero.proof.api.body">
-                  Use tables, indexed selects, joins, deletes, and transactions over repository-backed state.
-                </span>
-              </li>
-              <li>
-                <strong data-i18n="hero.proof.audit.title">Real GitHub commits</strong>
-                <span data-i18n="hero.proof.audit.body">
-                  Plaintext and encrypted data are persisted through Git tree commits.
-                </span>
-              </li>
+            <div>
+              <dt>bulk / single</dt>
+              <dd id="hero-bulk-ratio">loading</dd>
+            </div>
+            <div>
+              <dt>indexed select</dt>
+              <dd id="hero-index-ms">loading</dd>
+            </div>
+          </dl>
+        </aside>
+      </section>
+
+      <section class="proof-strip" aria-label="핵심 사용 조건">
+        <article>
+          <span>01</span>
+          <h2>데이터가 있는 곳</h2>
+          <p>사용자가 정한 GitHub 저장소입니다. Plaintext라면 파일을 그대로 review할 수 있습니다.</p>
+        </article>
+        <article>
+          <span>02</span>
+          <h2>앱이 얻는 것</h2>
+          <p>Table, row, index, select, join, delete, transaction 같은 작은 RDB 동작입니다.</p>
+        </article>
+        <article>
+          <span>03</span>
+          <h2>write 비용</h2>
+          <p>GitHub API 왕복과 Git commit 시간이 듭니다. hot OLTP보다 저빈도 앱 데이터에 맞습니다.</p>
+        </article>
+      </section>
+
+      <section class="flow" id="flow">
+        <div class="section-heading">
+          <p class="eyebrow">동작 방식</p>
+          <h2>DB 호출을 GitHub repository commit으로 바꿉니다.</h2>
+          <p>
+            앱은 GitDB API를 호출합니다. GitDB는 데이터베이스 상태를 GitHub에 씁니다.
+            열릴 때는 커밋된 파일을 읽고 table 상태를 복구합니다.
+          </p>
+        </div>
+        <div class="flow-grid">
+          <article>
+            <span>API</span>
+            <h3>앱 호출</h3>
+            <p>row를 넣고, index로 조회하고, table을 join하고, transaction으로 묶습니다.</p>
+          </article>
+          <article>
+            <span>LOG</span>
+            <h3>데이터베이스 파일 작성</h3>
+            <p>GitDB는 데이터베이스를 manifest, log, index, snapshot 파일로 직렬화합니다.</p>
+          </article>
+          <article>
+            <span>GIT</span>
+            <h3>GitHub에 commit</h3>
+            <p>저장은 Git tree 생성과 non-force ref update로 이루어집니다.</p>
+          </article>
+          <article>
+            <span>OPEN</span>
+            <h3>다시 열기</h3>
+            <p>Manifest가 가리키는 log와 snapshot만 읽어 database state를 다시 만듭니다.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="limits" id="limits">
+        <div class="section-heading">
+          <p class="eyebrow">선택지가 명확한 곳</p>
+          <h2>느리게 보이는 것이 아니라, 일부러 느린 경계를 드러냅니다.</h2>
+          <p>GitDB는 일반 SQL 서버를 흉내 낸 대체물이 아닙니다. GitHub를 데이터 저장소로 쓰는 작은 RDB runtime입니다.</p>
+        </div>
+        <div class="limits-grid">
+          <article>
+            <h3>맞는 경우</h3>
+            <ul>
+              <li>Extension, demo, agent, internal app</li>
+              <li>Git history가 의미 있는 데이터</li>
+              <li>GitHub 네트워크 시간을 감수할 수 있는 앱</li>
             </ul>
-            <dl class="metric-strip" aria-label="Current benchmark highlights">
-              <div>
-                <dt data-i18n="hero.metric.write">Plaintext writes/s</dt>
-                <dd id="hero-raw-wps">loading</dd>
-              </div>
-              <div>
-                <dt data-i18n="hero.metric.bulk">Bulk vs single</dt>
-                <dd id="hero-bulk-delta">loading</dd>
-              </div>
-              <div>
-                <dt data-i18n="hero.metric.index">Indexed select</dt>
-                <dd id="hero-index-ms">loading</dd>
-              </div>
-            </dl>
-          </div>
-          <div class="repo-visual" aria-label="GitHub repository database files">
-            <div class="repo-window">
-              <span data-i18n="hero.repo.label">github repo</span>
-              <strong>my-app-db</strong>
-              <ul>
-                <li>gitdb/v1/manifest.json</li>
-                <li>gitdb/v1/log/0000000001.json</li>
-                <li>gitdb/v1/log/0000000002.json</li>
-                <li>gitdb/v1/snapshots/people.json</li>
-              </ul>
-              <p data-i18n="hero.repo.commit">each write becomes a Git commit</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="serverless" id="serverless">
-        <div class="section-heading">
-          <p class="eyebrow" data-i18n="serverless.eyebrow">Serverless database</p>
-          <h2 data-i18n="serverless.heading">Use GitHub as the database, not just file storage.</h2>
-          <p data-i18n="serverless.intro">
-            GitDB is for apps that cannot or should not run a database server, but still need
-            relational database habits: schema, rows, queries, transactions, and history.
-          </p>
-        </div>
-        <div class="serverless-grid" aria-label="Serverless GitDB behavior">
-          <article>
-            <span>01</span>
-            <h3 data-i18n="serverless.step.app.title">App runs serverless</h3>
-            <p data-i18n="serverless.step.app.body">Extensions, static apps, agents, and tools keep their data in a GitHub repo.</p>
           </article>
           <article>
-            <span>02</span>
-            <h3 data-i18n="serverless.step.rdb.title">GitDB behaves like a small RDB</h3>
-            <p data-i18n="serverless.step.rdb.body">Rows, indexes, joins, deletes, and transactions are exposed as database operations.</p>
-          </article>
-          <article>
-            <span>03</span>
-            <h3 data-i18n="serverless.step.github.title">GitHub stores the database</h3>
-            <p data-i18n="serverless.step.github.body">Manifest and log files are written to the repo, with Git history as the audit trail.</p>
+            <h3>맞지 않는 경우</h3>
+            <ul>
+              <li>트래픽이 많은 production OLTP</li>
+              <li>여러 writer가 동시에 쓰는 realtime 협업</li>
+              <li>사용자 GitHub token으로 접근되면 안 되는 secret</li>
+            </ul>
           </article>
         </div>
       </section>
 
-      <section class="guarantees" id="guarantees">
+      <section class="benchmarks" id="benchmarks">
         <div class="section-heading">
-          <p class="eyebrow" data-i18n="guarantees.eyebrow">Guarantee matrix</p>
-          <h2 data-i18n="guarantees.heading">GitHub is the durable database store.</h2>
-          <p data-i18n="guarantees.intro">
-            GitDB stores committed database state in a GitHub repository. The manifest and mutation
-            logs are the source of truth; derived indexes and snapshots can be rebuilt.
-          </p>
+          <p class="eyebrow">벤치마크</p>
+          <h2>실제 데이터로 자주 쓰는 DB 작업 시간을 보여줍니다.</h2>
+          <p id="benchmark-meta">벤치마크 데이터를 불러오는 중입니다.</p>
         </div>
-        <div class="matrix-wrap">
-          <table class="matrix-table">
+
+        <div class="table-wrap">
+          <table>
             <thead>
               <tr>
-                <th data-i18n="guarantees.capability">Capability</th>
-                <th data-i18n="guarantees.current">Current guarantee</th>
-                <th data-i18n="guarantees.boundary">Boundary</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td data-i18n="guarantees.row.transactions.capability">Transactions</td>
-                <td data-i18n="guarantees.row.transactions.current">Serialized mutations become visible only after manifest advance.</td>
-                <td data-i18n="guarantees.row.transactions.boundary">In-process queue plus store commit boundary</td>
-              </tr>
-              <tr>
-                <td data-i18n="guarantees.row.concurrency.capability">Concurrency</td>
-                <td data-i18n="guarantees.row.concurrency.current">Local single writer with stale lock recovery and multiple readers.</td>
-                <td data-i18n="guarantees.row.concurrency.boundary">Not distributed multi-writer OLTP</td>
-              </tr>
-              <tr>
-                <td data-i18n="guarantees.row.durability.capability">Durability</td>
-                <td data-i18n="guarantees.row.durability.current">Manifest-gated replay with checkpoint validation on reopen.</td>
-                <td data-i18n="guarantees.row.durability.boundary">Manifest sequence and committed log segments</td>
-              </tr>
-              <tr>
-                <td data-i18n="guarantees.row.snapshots.capability">Snapshots</td>
-                <td data-i18n="guarantees.row.snapshots.current">Plaintext page snapshots accelerate reopen and review.</td>
-                <td data-i18n="guarantees.row.snapshots.boundary">Optimization; logs remain authoritative</td>
-              </tr>
-              <tr>
-                <td data-i18n="guarantees.row.indexes.capability">Indexes</td>
-                <td data-i18n="guarantees.row.indexes.current">Equality indexes rebuild from committed rows and are ignored when stale.</td>
-                <td data-i18n="guarantees.row.indexes.boundary">Derived data for safe equality lookups</td>
-              </tr>
-              <tr>
-                <td data-i18n="guarantees.row.compaction.capability">Compaction</td>
-                <td data-i18n="guarantees.row.compaction.current">Checkpoint first, manifest advance second, obsolete log deletion last.</td>
-                <td data-i18n="guarantees.row.compaction.boundary">Local plaintext store</td>
-              </tr>
-              <tr>
-                <td data-i18n="guarantees.row.github.capability">GitHub database</td>
-                <td data-i18n="guarantees.row.github.current">Writes use Git tree commits and non-force ref updates.</td>
-                <td data-i18n="guarantees.row.github.boundary">GitHub latency and rate limits apply</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="benchmark-band" id="benchmarks">
-        <div class="section-heading">
-          <p class="eyebrow" data-i18n="benchmark.eyebrow">Measured performance</p>
-          <h2 data-i18n="benchmark.heading">What common database calls cost on this machine.</h2>
-          <p data-i18n="benchmark.body">
-            Plaintext and encrypted runs use the same row count so the numbers are easy to compare.
-          </p>
-          <p id="benchmark-meta">Loading benchmark metadata.</p>
-        </div>
-        <div class="table-wrap operation-table-wrap">
-          <table class="operation-table">
-            <thead>
-              <tr>
-                <th data-i18n="benchmark.mode">Mode</th>
-                <th data-i18n="benchmark.operation">Operation</th>
-                <th data-i18n="benchmark.dataRows">Data set</th>
-                <th data-i18n="benchmark.resultRows">Rows returned/changed</th>
-                <th data-i18n="benchmark.time">Time</th>
+                <th>모드</th>
+                <th>작업</th>
+                <th>데이터셋</th>
+                <th>반환/변경 row</th>
+                <th>시간</th>
               </tr>
             </thead>
             <tbody id="operation-rows"></tbody>
           </table>
         </div>
-        <div class="comparison-grid" id="comparison-grid" aria-label="Previous baseline comparison"></div>
-        <div class="benchmark-layout">
-          <div class="chart-panel" aria-label="Write throughput by scenario">
-            <div class="chart-axis">
-              <span data-i18n="benchmark.axisSlower">slower</span>
-              <span data-i18n="benchmark.axisFaster">faster</span>
+
+        <div class="benchmark-lower">
+          <div class="chart-panel" aria-label="시나리오별 write 처리량">
+            <div class="chart-heading">
+              <span>느림</span>
+              <span>빠름</span>
             </div>
-            <div id="chart-bars" class="chart-bars"></div>
+            <div id="scenario-bars" class="scenario-bars"></div>
           </div>
-          <div class="table-wrap">
+
+          <div class="table-wrap compact">
             <table>
               <thead>
                 <tr>
-                  <th data-i18n="benchmark.scenario">Scenario</th>
-                  <th data-i18n="benchmark.writes">Writes/s</th>
-                  <th data-i18n="benchmark.writeMs">Write ms</th>
-                  <th data-i18n="benchmark.query">Query ms</th>
-                  <th data-i18n="benchmark.reopen">Reopen ms</th>
+                  <th>시나리오</th>
+                  <th>writes/s</th>
+                  <th>write</th>
+                  <th>query/join</th>
+                  <th>reopen</th>
                 </tr>
               </thead>
-              <tbody id="benchmark-rows"></tbody>
+              <tbody id="scenario-rows"></tbody>
             </table>
           </div>
         </div>
       </section>
-
     </main>
 
     <footer>
-      <span class="footer-brand">GitDB</span>
-      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/ARCHITECTURE.md" data-i18n="footer.architecture">Architecture</a>
-      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/BENCHMARKS.md" data-i18n="footer.benchmarks">Benchmarks</a>
-      <a href="https://github.com/3x-haust/gitdb/blob/main/docs/RELEASE.md" data-i18n="footer.release">Release</a>
+      <strong class="footer-brand">GitDB</strong>
+      <a href="docs/API.md">API</a>
+      <a href="docs/ARCHITECTURE.md">아키텍처</a>
+      <a href="docs/BENCHMARKS.md">벤치마크</a>
       <a href="https://www.npmjs.com/package/@3xhaust/gitdb">npm</a>
     </footer>
 

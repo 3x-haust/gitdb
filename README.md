@@ -204,9 +204,9 @@ GITDB_GITHUB_TOKEN=github_token_with_contents_write_access
 
 ## Examples
 
-The repository keeps exactly two live GitHub-backed examples. Both use the
-browser-compatible `fetch` store so the same shape applies to extensions and
-static apps:
+The repository keeps exactly two live GitHub-backed examples. Both configure the
+browser-compatible GitHub store adapter, then use only the GitDB table API so the
+same shape applies to extensions and static apps:
 
 - `examples/api-plaintext`
 - `examples/api-encrypted`

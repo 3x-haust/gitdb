@@ -89,11 +89,11 @@
       "arch": "arm64",
       "cpu": "Apple M5",
       "generatedAt": "2026-06-15T05:30:37.126Z",
+      "githubNetwork": true,
+      "githubRows": 25,
       "node": "v24.11.0",
       "platform": "darwin",
       "release": "25.5.0",
-      "githubNetwork": true,
-      "githubRows": 25,
       "repeatCount": 1,
       "rows": 250,
       "warmupCount": 0
@@ -235,102 +235,102 @@
   "scenarios": [
     {
       "joinMs": 2.4502080000002024,
+      "key": "local-plaintext",
       "label": "local plaintext transaction batch",
       "reopenMs": 32.184625000000096,
       "rows": 250,
       "writeMs": 1052.0475419999998,
-      "writesPerSecond": 237.63184648931013,
-      "key": "local-plaintext"
+      "writesPerSecond": 237.63184648931013
     },
     {
       "joinMs": 0.7159579999997732,
+      "key": "local-encrypted",
       "label": "local encrypted transaction batch",
       "reopenMs": 38.051750000000084,
       "rows": 250,
       "writeMs": 2049.4547920000005,
-      "writesPerSecond": 121.98366169181641,
-      "key": "local-encrypted"
+      "writesPerSecond": 121.98366169181641
     },
     {
       "joinMs": 0.7292919999999867,
+      "key": "table-upsert-single",
       "label": "table upsert() single transactions",
       "reopenMs": 87.54754099999991,
       "rows": 250,
       "writeMs": 9382.456458,
-      "writesPerSecond": 26.6454740418045,
-      "key": "table-upsert-single"
+      "writesPerSecond": 26.6454740418045
     },
     {
       "joinMs": 0.17374999999810825,
+      "key": "table-insert",
       "label": "table insert() single transactions",
       "reopenMs": 47.94787500000166,
       "rows": 250,
       "writeMs": 8189.760916000001,
-      "writesPerSecond": 30.52592164340051,
-      "key": "table-insert"
+      "writesPerSecond": 30.52592164340051
     },
     {
       "joinMs": 0.058625000001484295,
+      "key": "table-insert-many",
       "label": "table insertMany bulk transaction",
       "reopenMs": 41.13616699999693,
       "rows": 250,
       "writeMs": 1172.6108749999985,
-      "writesPerSecond": 213.19945544595117,
-      "key": "table-insert-many"
+      "writesPerSecond": 213.19945544595117
     },
     {
       "joinMs": 0.16341700000339188,
+      "key": "table-upsert-many",
       "label": "table upsertMany bulk transaction",
       "reopenMs": 86.96625000000131,
       "rows": 250,
       "writeMs": 2216.9628749999974,
-      "writesPerSecond": 112.76688609411211,
-      "key": "table-upsert-many"
+      "writesPerSecond": 112.76688609411211
     },
     {
       "joinMs": 0.17725000000064028,
+      "key": "table-indexed-lookup",
       "label": "table indexed equality lookup",
       "reopenMs": 65.94270899999901,
       "rows": 250,
       "writeMs": 1135.0013340000005,
-      "writesPerSecond": 220.26405829757368,
-      "key": "table-indexed-lookup"
+      "writesPerSecond": 220.26405829757368
     },
     {
       "joinMs": 2.8039999999964493,
+      "key": "reopen",
       "label": "local plaintext reopen checkpoint",
       "reopenMs": 52.7922499999986,
       "rows": 250,
       "writeMs": 986.5166250000002,
-      "writesPerSecond": 253.41691530033768,
-      "key": "reopen"
+      "writesPerSecond": 253.41691530033768
     },
     {
       "joinMs": 0.639500000001135,
+      "key": "compaction",
       "label": "local plaintext compaction",
       "reopenMs": 20.485375000000204,
       "rows": 250,
       "writeMs": 95.06695799999943,
-      "writesPerSecond": 2629.72546150053,
-      "key": "compaction"
+      "writesPerSecond": 2629.72546150053
     },
     {
       "joinMs": 1.527458000004117,
+      "key": "github-plaintext",
       "label": "github plaintext tree commits (gitdb/live-benchmark-20260615T052802Z/scenario-plaintext)",
       "reopenMs": 3075.2933330000014,
       "rows": 25,
       "writeMs": 5204.182916999998,
-      "writesPerSecond": 4.803828074208332,
-      "key": "github-plaintext"
+      "writesPerSecond": 4.803828074208332
     },
     {
       "joinMs": 2.045916999995825,
+      "key": "github-encrypted",
       "label": "github encrypted tree commits (gitdb/live-benchmark-20260615T052802Z/scenario-encrypted)",
       "reopenMs": 11653.092917000009,
       "rows": 25,
       "writeMs": 2658.973665999998,
-      "writesPerSecond": 9.402123954694337,
-      "key": "github-encrypted"
+      "writesPerSecond": 9.402123954694337
     }
   ]
 }

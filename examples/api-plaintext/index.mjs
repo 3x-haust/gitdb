@@ -32,8 +32,6 @@ await people.upsertMany([
   { id: "p3", name: "Grace", team: "storage" },
 ])
 
-const remoteManifestPath = `${config.prefix}/manifest.json`
-await readGitHubFile(config, remoteManifestPath)
 const rows = await readRowsFromGitHub(async () => {
   const verificationDb = await GitDb.open({
     store: new GitHubFetchPlaintextStore(config),
@@ -47,7 +45,6 @@ const summary = {
   example: "api-plaintext",
   mode: "github-plaintext",
   prefix: config.prefix,
-  remoteManifestPath,
   remoteVerified: true,
   repo: `${config.owner}/${config.repo}`,
   rows,
@@ -72,34 +69,6 @@ function requiredEnv(name, fallback) {
     throw new Error(`${name} is required for GitHub-backed examples`)
   }
   return value
-}
-
-async function readGitHubFile(config, path) {
-  const response = await fetch(githubContentsUrl(config, path), {
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${config.token}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-  })
-  if (!response.ok) {
-    throw new Error(`GitHub path read failed for ${path}: ${response.status}`)
-  }
-
-  const payload = await response.json()
-  if (Array.isArray(payload) || payload.type !== "file" || typeof payload.content !== "string") {
-    throw new Error(`GitHub path is not a file: ${path}`)
-  }
-  return Buffer.from(payload.content, "base64").toString("utf8")
-}
-
-function githubContentsUrl(config, path) {
-  const encodedPath = path
-    .split("/")
-    .map((part) => encodeURIComponent(part))
-    .join("/")
-  const ref = encodeURIComponent(config.branch)
-  return `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${encodedPath}?ref=${ref}`
 }
 
 async function readRowsFromGitHub(selectRows, expectedCount) {
