@@ -30,6 +30,8 @@ describe("website", () => {
       expect.arrayContaining([
         "local-plaintext",
         "local-encrypted",
+        "github-plaintext",
+        "github-encrypted",
         "table-upsert-single",
         "table-insert-many",
         "table-upsert-many",
@@ -49,6 +51,14 @@ describe("website", () => {
         "encrypted-select-filter",
         "encrypted-join",
         "encrypted-delete-filter",
+        "github plaintext-insert-batch",
+        "github plaintext-select-filter",
+        "github plaintext-join",
+        "github plaintext-delete-filter",
+        "github encrypted-insert-batch",
+        "github encrypted-select-filter",
+        "github encrypted-join",
+        "github encrypted-delete-filter",
       ]),
     )
     expect(parsed.current?.metadata).toBeDefined()
@@ -67,20 +77,28 @@ describe("website", () => {
     expect(app).toContain("table-indexed-lookup")
     expect(index).toContain('data-language-option="en"')
     expect(index).toContain('data-language-option="ko"')
-    expect(index).toContain("GitHub repository as database")
-    expect(index).toContain("@3xhaust/gitdb/browser")
+    expect(index).toContain("Serverless RDB on GitHub")
+    expect(index).toContain("Use GitHub as the database, not just file storage.")
     expect(index).toContain("Guarantee matrix")
     expect(index).toContain("Transactions")
     expect(index).toContain("Compaction")
-    expect(index).toContain("./assets/runtime-map.svg")
-    expect(index).toContain("docs/API.md")
+    expect(index).toContain('id="serverless"')
+    expect(index).not.toContain("./assets/runtime-map.svg")
+    expect(index).not.toContain("@3xhaust/gitdb/browser")
+    expect(index).not.toContain("docs/API.md")
     expect(index).toContain("docs/RELEASE.md")
-    expect(content).toContain("GitHub repository as database")
-    expect(content).toContain("GitHub 저장소를 데이터베이스로")
+    expect(content).toContain("Serverless RDB on GitHub")
+    expect(content).toContain("GitHub 기반 서버리스 RDB")
+    expect(content).toContain("GitDB behaves like a small RDB")
+    expect(content).toContain("GitDB는 작은 RDB처럼 동작")
     expect(content).toContain("What common database calls cost")
     expect(content).toContain("자주 쓰는 DB 작업")
     expect(content).toContain("plaintext-select-filter")
     expect(content).toContain("encrypted-delete-filter")
+    expect(content).toContain("github plaintext-insert-batch")
+    expect(content).toContain("github encrypted-delete-filter")
+    expect(content).not.toContain("client runtime")
+    expect(content).not.toContain("browser entrypoint")
     expect(index).not.toMatch(/PostgreSQL|Prisma|facade|postgresql:\/\//i)
     expect(index).not.toMatch(/audit sync|Audit storage/i)
   })

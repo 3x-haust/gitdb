@@ -215,6 +215,9 @@ function scenarioKey(label) {
   if (normalized.startsWith("github plaintext")) {
     return "github plaintext"
   }
+  if (normalized.startsWith("github encrypted")) {
+    return "github encrypted"
+  }
   return normalized
 }
 

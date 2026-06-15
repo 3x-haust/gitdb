@@ -49,6 +49,11 @@ describe("benchmark evaluator", () => {
     expect(command).toContain("--baseline docs/BENCHMARK_BASELINE.json")
     expect(command).toContain("--output site/benchmark.json")
     expect(command).toContain("--markdown site/benchmark.md")
+
+    const githubCommand = scripts["benchmark:compare:github"]
+    expect(githubCommand).toContain("benchmark:github")
+    expect(githubCommand).toContain("--output site/benchmark.json")
+    expect(githubCommand).toContain("--markdown site/benchmark.md")
   })
 
   it("defines a benchmark gate command", async () => {
@@ -61,6 +66,8 @@ describe("benchmark evaluator", () => {
 
     // Then: the gate builds first and runs a dedicated validator script.
     expect(command).toBe("corepack pnpm build && node scripts/benchmark-gate.mjs")
+    expect(scripts["benchmark:gate:github"]).toContain("--profile github")
+    expect(scripts["benchmark:gate:github"]).toContain("--input site/benchmark.json")
     expect(gateScript).toContain("--input")
     expect(gateScript).toContain("missing scenario")
   })

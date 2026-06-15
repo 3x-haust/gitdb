@@ -7,7 +7,7 @@
     <meta
       id="meta-description"
       name="description"
-      content="GitDB lets extensions, static apps, agents, and small tools use a GitHub repository as their database."
+      content="GitDB is a serverless RDB-like database that stores application data in a GitHub repository."
     />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
@@ -21,8 +21,7 @@
       <nav class="nav" aria-label="Primary navigation">
         <a href="#guarantees" data-i18n="nav.guarantees">Guarantees</a>
         <a href="#benchmarks" data-i18n="nav.benchmarks">Benchmarks</a>
-        <a href="#runtime" data-i18n="nav.runtime">Runtime</a>
-        <a href="#api" data-i18n="nav.api">API</a>
+        <a href="#serverless" data-i18n="nav.serverless">Serverless</a>
         <a href="https://github.com/3x-haust/gitdb" data-i18n="nav.github">GitHub</a>
       </nav>
       <div class="language-switch" role="group" aria-label="Language" data-i18n-aria-label="language.label">
@@ -33,59 +32,98 @@
 
     <main id="top">
       <section class="hero" aria-labelledby="hero-title">
-        <img class="hero-map" src="./assets/runtime-map.svg" alt="" aria-hidden="true" />
-        <div class="hero-inner">
-          <p class="eyebrow" data-i18n="hero.eyebrow">GitHub repository as database</p>
-          <h1 id="hero-title">GitDB</h1>
-          <p class="lede" data-i18n="hero.lede">
-            Use GitHub as application storage from an extension, static app, agent, or small tool.
-            GitDB gives it tables, SQL, transactions, encrypted mode, and real Git commits.
-          </p>
-          <div class="actions">
-            <a class="button primary" href="https://www.npmjs.com/package/@3xhaust/gitdb" data-i18n="actions.install">
-              npm install
-            </a>
-            <a class="button secondary" href="https://github.com/3x-haust/gitdb" data-i18n="actions.source">
-              View source
-            </a>
-            <a class="button ghost" href="https://github.com/3x-haust/gitdb/blob/main/docs/API.md" data-i18n="actions.api">
-              API docs
-            </a>
+        <div class="hero-inner hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow" data-i18n="hero.eyebrow">Serverless RDB on GitHub</p>
+            <h1 id="hero-title">GitDB</h1>
+            <p class="lede" data-i18n="hero.lede">
+              GitDB lets a serverless app use a GitHub repository like a small relational database:
+              tables, SQL-style reads, transactions, optional encryption, and real Git commits.
+            </p>
+            <div class="actions">
+              <a class="button primary" href="https://www.npmjs.com/package/@3xhaust/gitdb" data-i18n="actions.install">
+                npm install
+              </a>
+              <a class="button secondary" href="https://github.com/3x-haust/gitdb" data-i18n="actions.source">
+                View source
+              </a>
+            </div>
+            <ul class="proof-list" aria-label="GitDB proof points">
+              <li>
+                <strong data-i18n="hero.proof.local.title">No database server</strong>
+                <span data-i18n="hero.proof.local.body">
+                  Serverless apps write to GitHub directly; there is no hosted database process to run.
+                </span>
+              </li>
+              <li>
+                <strong data-i18n="hero.proof.api.title">RDB-like behavior</strong>
+                <span data-i18n="hero.proof.api.body">
+                  Use tables, indexed selects, joins, deletes, and transactions over repository-backed state.
+                </span>
+              </li>
+              <li>
+                <strong data-i18n="hero.proof.audit.title">Real GitHub commits</strong>
+                <span data-i18n="hero.proof.audit.body">
+                  Plaintext and encrypted data are persisted through Git tree commits.
+                </span>
+              </li>
+            </ul>
+            <dl class="metric-strip" aria-label="Current benchmark highlights">
+              <div>
+                <dt data-i18n="hero.metric.write">Plaintext writes/s</dt>
+                <dd id="hero-raw-wps">loading</dd>
+              </div>
+              <div>
+                <dt data-i18n="hero.metric.bulk">Bulk vs single</dt>
+                <dd id="hero-bulk-delta">loading</dd>
+              </div>
+              <div>
+                <dt data-i18n="hero.metric.index">Indexed select</dt>
+                <dd id="hero-index-ms">loading</dd>
+              </div>
+            </dl>
           </div>
-          <ul class="proof-list" aria-label="GitDB runtime proof points">
-            <li>
-              <strong data-i18n="hero.proof.local.title">Serverless client</strong>
-              <span data-i18n="hero.proof.local.body">
-                The browser export uses fetch and Web Crypto, so extension service workers can write directly to GitHub.
-              </span>
-            </li>
-            <li>
-              <strong data-i18n="hero.proof.api.title">GitDB API only</strong>
-              <span data-i18n="hero.proof.api.body">
-                App code uses GitDB tables directly: no ORM-style compatibility layer, no fake SQL server surface.
-              </span>
-            </li>
-            <li>
-              <strong data-i18n="hero.proof.audit.title">Real GitHub commits</strong>
-              <span data-i18n="hero.proof.audit.body">
-                Plaintext and encrypted stores write manifest/log state through Git tree commits.
-              </span>
-            </li>
-          </ul>
-          <dl class="metric-strip" aria-label="Current benchmark highlights">
-            <div>
-              <dt data-i18n="hero.metric.write">Runtime writes/s</dt>
-              <dd id="hero-raw-wps">loading</dd>
+          <div class="repo-visual" aria-label="GitHub repository database files">
+            <div class="repo-window">
+              <span data-i18n="hero.repo.label">github repo</span>
+              <strong>my-app-db</strong>
+              <ul>
+                <li>gitdb/v1/manifest.json</li>
+                <li>gitdb/v1/log/0000000001.json</li>
+                <li>gitdb/v1/log/0000000002.json</li>
+                <li>gitdb/v1/snapshots/people.json</li>
+              </ul>
+              <p data-i18n="hero.repo.commit">each write becomes a Git commit</p>
             </div>
-            <div>
-              <dt data-i18n="hero.metric.bulk">Bulk upsert</dt>
-              <dd id="hero-bulk-delta">loading</dd>
-            </div>
-            <div>
-              <dt data-i18n="hero.metric.index">Indexed lookup</dt>
-              <dd id="hero-index-ms">loading</dd>
-            </div>
-          </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="serverless" id="serverless">
+        <div class="section-heading">
+          <p class="eyebrow" data-i18n="serverless.eyebrow">Serverless database</p>
+          <h2 data-i18n="serverless.heading">Use GitHub as the database, not just file storage.</h2>
+          <p data-i18n="serverless.intro">
+            GitDB is for apps that cannot or should not run a database server, but still need
+            relational database habits: schema, rows, queries, transactions, and history.
+          </p>
+        </div>
+        <div class="serverless-grid" aria-label="Serverless GitDB behavior">
+          <article>
+            <span>01</span>
+            <h3 data-i18n="serverless.step.app.title">App runs serverless</h3>
+            <p data-i18n="serverless.step.app.body">Extensions, static apps, agents, and tools keep their data in a GitHub repo.</p>
+          </article>
+          <article>
+            <span>02</span>
+            <h3 data-i18n="serverless.step.rdb.title">GitDB behaves like a small RDB</h3>
+            <p data-i18n="serverless.step.rdb.body">Rows, indexes, joins, deletes, and transactions are exposed as database operations.</p>
+          </article>
+          <article>
+            <span>03</span>
+            <h3 data-i18n="serverless.step.github.title">GitHub stores the database</h3>
+            <p data-i18n="serverless.step.github.body">Manifest and log files are written to the repo, with Git history as the audit trail.</p>
+          </article>
         </div>
       </section>
 
@@ -197,77 +235,6 @@
         </div>
       </section>
 
-      <section class="runtime" id="runtime">
-        <div class="section-heading">
-          <p class="eyebrow" data-i18n="runtime.eyebrow">Runtime shape</p>
-          <h2 data-i18n="runtime.heading">GitHub is the database repository; GitDB is the client runtime.</h2>
-        </div>
-        <div class="runtime-rail" aria-label="Runtime pipeline">
-          <article>
-            <span>01</span>
-            <h3 data-i18n="runtime.step.api.title">Client API</h3>
-            <p data-i18n="runtime.step.api.body">Tables, insertMany(), upsertMany(), and direct SQL queries.</p>
-          </article>
-          <article>
-            <span>02</span>
-            <h3 data-i18n="runtime.step.engine.title">Client runtime</h3>
-            <p data-i18n="runtime.step.engine.body">SQL execution, serialized mutations, equality indexes, and replay on open.</p>
-          </article>
-          <article>
-            <span>03</span>
-            <h3 data-i18n="runtime.step.store.title">Repository store</h3>
-            <p data-i18n="runtime.step.store.body">GitHub plaintext or encrypted manifest/log files are the persisted database.</p>
-          </article>
-          <article>
-            <span>04</span>
-            <h3 data-i18n="runtime.step.audit.title">Git commits</h3>
-            <p data-i18n="runtime.step.audit.body">Git tree commits advance manifest and log state in the repository.</p>
-          </article>
-        </div>
-      </section>
-
-      <section class="api-band" id="api">
-        <div class="section-heading">
-          <p class="eyebrow" data-i18n="api.eyebrow">Browser-ready GitDB</p>
-          <h2 data-i18n="api.subtitle">Use the browser entrypoint when the app has no server.</h2>
-        </div>
-        <div class="api-note" aria-label="API scope">
-          <span data-i18n="api.noteLocal">Queries run after GitDB opens and replays committed GitHub state.</span>
-          <span data-i18n="api.noteRemote">Writes become Git commits in the database repository.</span>
-        </div>
-        <pre><code>import { defineTable, GitDb, GitHubFetchPlaintextStore } from "@3xhaust/gitdb/browser"
-import { z } from "zod"
-
-const PersonRow = z.object({
-  id: z.string(),
-  name: z.string(),
-  team_id: z.string(),
-})
-
-const Person = defineTable({
-  columns: { id: "STRING", name: "STRING", team_id: "STRING" },
-  indexes: [{ name: "people_team_id_idx", columns: ["team_id"] }],
-  name: "people",
-  primaryKey: "id",
-  row: PersonRow,
-})
-
-const db = await GitDb.open({
-  store: new GitHubFetchPlaintextStore({
-    branch: "main",
-    owner: "your-github-user",
-    prefix: "gitdb/v1",
-    repo: "my-extension-db",
-    token: userProvidedGithubToken,
-  }),
-  syncSchema: true,
-  tables: [Person],
-})
-
-const people = db.table(Person)
-await people.insertMany([{ id: "p1", name: "Ada", team_id: "runtime" }])
-await people.select({ team_id: "runtime" })</code></pre>
-      </section>
     </main>
 
     <footer>

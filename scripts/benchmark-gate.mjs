@@ -17,6 +17,11 @@ const CURRENT_REQUIRED_SCENARIOS = [
 ]
 
 const COMPLETE_REQUIRED_SCENARIOS = CURRENT_REQUIRED_SCENARIOS
+const GITHUB_REQUIRED_SCENARIOS = [
+  ...COMPLETE_REQUIRED_SCENARIOS,
+  "github-plaintext",
+  "github-encrypted",
+]
 const REQUIRED_OPERATION_KEYS = [
   "plaintext-insert-batch",
   "plaintext-select-filter",
@@ -26,6 +31,17 @@ const REQUIRED_OPERATION_KEYS = [
   "encrypted-select-filter",
   "encrypted-join",
   "encrypted-delete-filter",
+]
+const GITHUB_REQUIRED_OPERATION_KEYS = [
+  ...REQUIRED_OPERATION_KEYS,
+  "github plaintext-insert-batch",
+  "github plaintext-select-filter",
+  "github plaintext-join",
+  "github plaintext-delete-filter",
+  "github encrypted-insert-batch",
+  "github encrypted-select-filter",
+  "github encrypted-join",
+  "github encrypted-delete-filter",
 ]
 
 const THRESHOLDS = {
@@ -47,8 +63,8 @@ async function main() {
   const text =
     options.input === undefined ? await runLocalBenchmark() : await readFile(options.input, "utf8")
   const evidence = parseEvidence(text)
-  const required =
-    options.profile === "complete" ? COMPLETE_REQUIRED_SCENARIOS : CURRENT_REQUIRED_SCENARIOS
+  const required = requiredScenarios(options.profile)
+  const requiredOperations = requiredOperationKeys(options.profile)
   const rowsByKey = new Map(evidence.results.map((row) => [scenarioKey(row.label), row]))
   const operationsByKey = new Map(evidence.operations.map((row) => [row.key, row]))
   const checked = []
@@ -61,7 +77,7 @@ async function main() {
     checkThresholds(key, row)
     checked.push(key)
   }
-  for (const key of REQUIRED_OPERATION_KEYS) {
+  for (const key of requiredOperations) {
     const row = operationsByKey.get(key)
     if (row === undefined) {
       throw new Error(`missing operation benchmark: ${key}`)
@@ -75,7 +91,7 @@ async function main() {
       `profile: ${options.profile}`,
       `repeat count: ${evidence.metadata.repeatCount}`,
       `checked scenarios: ${checked.join(", ")}`,
-      `checked operations: ${REQUIRED_OPERATION_KEYS.join(", ")}`,
+      `checked operations: ${requiredOperations.join(", ")}`,
     ].join("\n"),
   )
   process.stdout.write("\n")
@@ -109,10 +125,21 @@ function requiredValue(args, index, flag) {
 }
 
 function profileValue(value) {
-  if (value === "current" || value === "complete") {
+  if (value === "current" || value === "complete" || value === "github") {
     return value
   }
-  throw new Error("--profile must be current or complete")
+  throw new Error("--profile must be current, complete, or github")
+}
+
+function requiredScenarios(profile) {
+  if (profile === "github") {
+    return GITHUB_REQUIRED_SCENARIOS
+  }
+  return profile === "complete" ? COMPLETE_REQUIRED_SCENARIOS : CURRENT_REQUIRED_SCENARIOS
+}
+
+function requiredOperationKeys(profile) {
+  return profile === "github" ? GITHUB_REQUIRED_OPERATION_KEYS : REQUIRED_OPERATION_KEYS
 }
 
 async function runLocalBenchmark() {
@@ -234,6 +261,8 @@ function scenarioKey(label) {
   if (normalized.includes("reopen checkpoint")) return "reopen"
   if (normalized.startsWith("local plaintext")) return "local-plaintext"
   if (normalized.startsWith("local encrypted")) return "local-encrypted"
+  if (normalized.startsWith("github plaintext")) return "github-plaintext"
+  if (normalized.startsWith("github encrypted")) return "github-encrypted"
   return normalized.replaceAll(/\s+/g, "-")
 }
 

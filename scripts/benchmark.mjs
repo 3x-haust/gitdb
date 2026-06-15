@@ -2,6 +2,8 @@ import { arch, cpus, platform, release } from "node:os"
 import {
   benchCompaction,
   benchEngine,
+  benchGitHubEncrypted,
+  benchGitHubOperationTimings,
   benchGitHubPlaintext,
   benchOperationTimings,
   benchReopen,
@@ -15,7 +17,7 @@ import { formatMarkdown, numberEnv, result, scenarioKey, writeJson } from "./ben
 
 const args = new Set(process.argv.slice(2))
 const rows = numberEnv("GITDB_BENCH_ROWS", 250)
-const githubRows = numberEnv("GITDB_BENCH_GITHUB_ROWS", 8)
+const githubRows = numberEnv("GITDB_BENCH_GITHUB_ROWS", 25)
 const repeatCount = numberEnv("GITDB_BENCH_REPEAT", 1)
 const warmupCount = numberEnv("GITDB_BENCH_WARMUP", 0)
 const snapshotPolicy = { mode: "interval", mutations: 100 }
@@ -32,14 +34,23 @@ const localScenarios = [
   () => benchCompaction({ rows, snapshotPolicy }),
 ]
 
+const githubScenarios = [
+  () => benchGitHubPlaintext(githubRows),
+  () => benchGitHubEncrypted(githubRows),
+]
 const results = await runBenchmarkPlan(localScenarios)
-const operations = [
+let operations = [
   ...(await benchOperationTimings({ rows, snapshotPolicy })),
   ...(await benchOperationTimings({ encrypted: true, rows })),
 ]
 
 if (args.has("--github")) {
-  results.push(await benchGitHubPlaintext(githubRows))
+  results.push(...(await runBenchmarkPlan(githubScenarios)))
+  operations = [
+    ...(await benchGitHubOperationTimings({ rows: githubRows })),
+    ...(await benchGitHubOperationTimings({ encrypted: true, rows: githubRows })),
+    ...operations,
+  ]
 }
 
 const evidence = {
@@ -109,6 +120,8 @@ function benchmarkMetadata() {
     node: process.version,
     platform: platform(),
     release: release(),
+    githubNetwork: args.has("--github"),
+    githubRows: args.has("--github") ? githubRows : null,
     repeatCount,
     rows,
     warmupCount,

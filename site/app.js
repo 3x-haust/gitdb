@@ -95,10 +95,11 @@ function render(data) {
   const scenarios = data.scenarios ?? []
   const comparisons = data.comparisons ?? []
   const local = findScenario(scenarios, "local-plaintext")
+  const githubPlaintext = findScenario(scenarios, "github-plaintext")
   const upsertSingle = findScenario(scenarios, "table-upsert-single")
   const insertMany = findScenario(scenarios, "table-insert-many")
   const indexed = findScenario(scenarios, "table-indexed-lookup")
-  setText("hero-raw-wps", formatNumber(local?.writesPerSecond))
+  setText("hero-raw-wps", formatNumber(githubPlaintext?.writesPerSecond ?? local?.writesPerSecond))
   setText(
     "hero-bulk-delta",
     formatRatio(insertMany?.writesPerSecond, upsertSingle?.writesPerSecond),
@@ -295,7 +296,11 @@ function metadataText(metadata) {
   if (metadata === null || metadata === undefined) {
     return activeContent().benchmarkUnavailable
   }
-  return formatTemplate(activeContent().benchmarkMeta, metadata)
+  const template =
+    metadata.githubNetwork === true
+      ? activeContent().benchmarkMetaGithub
+      : activeContent().benchmarkMeta
+  return formatTemplate(template, metadata)
 }
 
 function previousBenchmarkText(value) {

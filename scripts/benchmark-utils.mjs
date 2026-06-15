@@ -44,6 +44,7 @@ export function scenarioKey(label) {
   if (normalized.startsWith("local plaintext")) return "local-plaintext"
   if (normalized.startsWith("local encrypted")) return "local-encrypted"
   if (normalized.startsWith("github plaintext")) return "github-plaintext"
+  if (normalized.startsWith("github encrypted")) return "github-encrypted"
   return normalized.replaceAll(/\s+/g, "-")
 }
 

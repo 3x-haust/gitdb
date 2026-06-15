@@ -2,24 +2,24 @@
 
 [English](../README.md) | 한국어 | [Website](https://3x-haust.github.io/gitdb/)
 
-GitDB는 앱이 GitHub 저장소를 데이터베이스처럼 쓰게 해주는 라이브러리입니다.
+GitDB는 GitHub 저장소를 backend로 쓰는 서버리스 RDB식 데이터베이스입니다.
 데이터는 해당 저장소 안에 커밋된 파일로 남습니다: manifest, replay 가능한
 mutation log, 선택적인 plaintext snapshot입니다. 별도 DB 서버를 띄우지 않습니다.
 
-브라우저 entrypoint는 extension, static app, demo, agent, 작은 tool처럼 서버가
-없는 클라이언트를 위해 만들었습니다. `fetch`, GitHub REST/Git Database API,
-Web Crypto를 사용합니다.
+Extension, static app, demo, agent, 작은 tool처럼 backend infra를 두기 어려운
+곳에서 table, query, transaction 같은 관계형 DB 동작을 쓰기 위해 만들었습니다.
 
 ```text
-Browser extension / static app / Node tool
-  -> GitDB table and SQL APIs
-  -> GitHub repository as database storage
-  -> Git commits as durable history
+serverless app
+  -> GitDB table, SQL, transaction, index operation
+  -> GitHub repository가 database
+  -> Git commit이 durable history
 ```
 
-GitDB는 open 시 GitHub에 커밋된 상태를 읽고 replay한 뒤 클라이언트 안에서
-query를 실행합니다. Write는 Git commit이 됩니다. GitHub latency와 rate limit은
-트레이드오프입니다. 목표는 hot OLTP가 아니라 저빈도 앱 데이터입니다.
+GitDB는 서버리스 코드에 작은 RDB 형태를 제공합니다: schema, row, indexed
+select, join, delete, transaction, plaintext/encrypted storage, Git history.
+GitHub latency와 rate limit은 트레이드오프입니다. 목표는 hot OLTP가 아니라
+저빈도 앱 데이터입니다.
 
 ## 왜 GitDB인가
 
@@ -39,7 +39,7 @@ management, client-side GitHub token으로 접근되면 안 되는 데이터에�
 
 | 영역 | 현재 동작 |
 | --- | --- |
-| Browser entrypoint | `@3xhaust/gitdb/browser`의 fetch 기반 GitHub store와 Web Crypto |
+| Serverless package export | `@3xhaust/gitdb/browser`의 fetch 기반 GitHub store와 Web Crypto |
 | Node entrypoint | `@3xhaust/gitdb`의 CLI, local store, Octokit 기반 GitHub store |
 | App API | `GitDb.open`, `openGitDb`, `defineTable`, typed table handle |
 | Table API | `insert`, `insertMany`, `upsert`, `upsertMany`, `select`, `first`, `deleteWhere` |
@@ -47,10 +47,10 @@ management, client-side GitHub token으로 접근되면 안 되는 데이터에�
 | GitHub storage | non-force Git ref update를 쓰는 plaintext/encrypted manifest/log store |
 | Local storage | Node 개발과 CLI용 plaintext/encrypted store |
 | Durability | manifest-gated mutation log replay |
-| Concurrency | 열린 runtime당 single writer, GitHub branch conflict retry |
+| Concurrency | 열린 database당 single writer, GitHub branch conflict retry |
 | CLI | `gitdb keygen`, `gitdb query`, `gitdb check` |
 
-## 브라우저/익스텐션 빠른 시작
+## 서버리스 빠른 시작
 
 설치:
 
@@ -58,7 +58,7 @@ management, client-side GitHub token으로 접근되면 안 되는 데이터에�
 npm install @3xhaust/gitdb
 ```
 
-서버 없는 앱에서는 browser entrypoint를 씁니다:
+서버가 없는 앱에서는 browser-safe package export를 씁니다:
 
 ```ts
 import { defineTable, GitDb, GitHubFetchPlaintextStore } from "@3xhaust/gitdb/browser"
@@ -95,7 +95,7 @@ await todos.upsert({ done: false, id: "t1", title: "Ship extension sync" })
 const openTodos = await todos.select({ done: false })
 ```
 
-브라우저 encrypted mode:
+서버리스 encrypted mode:
 
 ```ts
 import {
@@ -225,11 +225,12 @@ corepack pnpm example
 ```bash
 corepack pnpm benchmark
 GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
+GITDB_BENCH_ROWS=250 GITDB_BENCH_GITHUB_ROWS=25 corepack pnpm benchmark:compare:github
 ```
 
-Benchmark는 같은 row 수에서 plaintext/encrypted store의 insert, filtered select,
-join, filtered delete 시간을 보여줍니다. GitHub write는 commit이라 네트워크 시간이
-더해지므로, local 숫자는 GitHub 왕복 전 client runtime 비용으로 보면 됩니다.
+Benchmark는 local store와 실제 GitHub store에서 insert, filtered select, join,
+filtered delete가 얼마나 걸리는지 보여줍니다. GitHub profile은 plaintext와
+encrypted 데이터를 실제 repository에 쓰므로 API 왕복과 Git commit 시간이 포함됩니다.
 
 ## 문서
 

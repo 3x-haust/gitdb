@@ -59,11 +59,10 @@ pre {
 .nav,
 .actions,
 .language-switch,
-.api-note,
 .metric-strip,
 .benchmark-layout,
 .comparison-grid,
-.runtime-rail,
+.serverless-grid,
 footer {
   display: flex;
   align-items: center;
@@ -142,25 +141,15 @@ main {
   color: #f7f7f0;
 }
 
-.hero::after {
+.hero::before {
   position: absolute;
   inset: 0;
   content: "";
-  background: linear-gradient(
-    90deg,
-    rgba(16, 23, 22, 0.96) 0%,
-    rgba(16, 23, 22, 0.9) 34%,
-    rgba(16, 23, 22, 0.7) 100%
-  );
-}
-
-.hero-map {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: min(960px, 72vw);
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.72;
+  background:
+    linear-gradient(rgba(247, 247, 240, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(247, 247, 240, 0.05) 1px, transparent 1px);
+  background-size: 52px 52px;
+  mask-image: linear-gradient(90deg, #000 0%, transparent 86%);
 }
 
 .hero-inner {
@@ -168,6 +157,17 @@ main {
   z-index: 1;
   max-width: 1220px;
   margin: 0 auto;
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  gap: 54px;
+  align-items: center;
+}
+
+.hero-copy {
+  min-width: 0;
 }
 
 .eyebrow {
@@ -309,6 +309,58 @@ p {
   border-right: 0;
 }
 
+.repo-visual {
+  min-width: 0;
+}
+
+.repo-window {
+  padding: 24px;
+  border: 1px solid rgba(247, 247, 240, 0.22);
+  border-radius: 8px;
+  background: rgba(247, 247, 240, 0.08);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.26);
+}
+
+.repo-window span {
+  display: block;
+  color: #8dd2c7;
+  font-size: 12px;
+  font-weight: 820;
+  text-transform: uppercase;
+}
+
+.repo-window strong {
+  display: block;
+  margin-top: 8px;
+  color: #ffffff;
+  font-size: 32px;
+}
+
+.repo-window ul {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repo-window li {
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+  border: 1px solid rgba(247, 247, 240, 0.16);
+  border-radius: 6px;
+  color: #dce8e2;
+  font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 13px;
+}
+
+.repo-window p {
+  margin: 0;
+  color: #f7f7f0;
+  font-size: 14px;
+  font-weight: 780;
+}
+
 dt {
   color: #b9c9c2;
   font-size: 12px;
@@ -325,8 +377,7 @@ dd {
 
 .guarantees,
 .benchmark-band,
-.runtime,
-.api-band {
+.serverless {
   padding: 70px 28px;
 }
 
@@ -502,59 +553,32 @@ tbody tr:last-child td {
   background: var(--rust);
 }
 
-.runtime-rail {
-  align-items: stretch;
-  gap: 0;
-  max-width: 1220px;
-  margin: 0 auto;
-  border-top: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
+.serverless {
+  border-bottom: 1px solid var(--line);
+  background: #ffffff;
 }
 
-.runtime-rail article {
+.serverless-grid {
+  align-items: stretch;
+  gap: 14px;
+  max-width: 1220px;
+  margin: 0 auto;
+}
+
+.serverless-grid article {
   flex: 1;
   min-width: 0;
   padding: 24px;
-  border-right: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f6f7f2;
 }
 
-.runtime-rail article:last-child {
-  border-right: 0;
-}
-
-.runtime-rail span {
+.serverless-grid span {
   display: block;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
   color: var(--rust);
   font-weight: 860;
-}
-
-.api-band {
-  max-width: 1220px;
-  margin: 0 auto;
-}
-
-.api-band pre {
-  overflow-x: auto;
-  margin: 0;
-  padding: 24px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: #f6f7f2;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.api-note {
-  justify-content: space-between;
-  gap: 14px;
-  margin: -8px 0 18px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 720;
 }
 
 footer {
@@ -591,14 +615,8 @@ footer .footer-brand {
     padding-top: 52px;
   }
 
-  .hero-map {
-    width: 100%;
-    opacity: 0.2;
-    transform: translateX(18%);
-  }
-
-  .hero::after {
-    background: rgba(16, 23, 22, 0.88);
+  .hero-grid {
+    grid-template-columns: 1fr;
   }
 
   h1 {
@@ -612,8 +630,7 @@ footer .footer-brand {
   .metric-strip,
   .benchmark-layout,
   .comparison-grid,
-  .api-note,
-  .runtime-rail {
+  .serverless-grid {
     flex-direction: column;
   }
 
@@ -640,15 +657,6 @@ footer .footer-brand {
     border-bottom: 0;
   }
 
-  .runtime-rail article {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .runtime-rail article:last-child {
-    border-bottom: 0;
-  }
-
   .chart-panel {
     flex-basis: auto;
   }
@@ -659,8 +667,7 @@ footer .footer-brand {
   .hero,
   .guarantees,
   .benchmark-band,
-  .runtime,
-  .api-band {
+  .serverless {
     padding-right: 18px;
     padding-left: 18px;
   }

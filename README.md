@@ -2,24 +2,24 @@
 
 English | [한국어](docs/README.ko.md) | [Website](https://3x-haust.github.io/gitdb/)
 
-GitDB lets an app use a GitHub repository as its database. Data is stored as
-committed files in that repository: a manifest, replayable mutation logs, and
-optional plaintext snapshots. There is no database server to run.
+GitDB is a serverless RDB-like database backed by a GitHub repository. Data is
+stored as committed files in that repository: a manifest, replayable mutation
+logs, and optional plaintext snapshots. There is no database server to run.
 
-The browser entrypoint is built for serverless clients such as extensions,
-static apps, demos, agents, and small tools. It uses `fetch`, the GitHub REST
-and Git Database APIs, and Web Crypto for encrypted mode.
+It is built for extensions, static apps, demos, agents, and small tools that
+need relational database behavior without owning backend infrastructure.
 
 ```text
-Browser extension / static app / Node tool
-  -> GitDB table and SQL APIs
-  -> GitHub repository as database storage
+serverless app
+  -> GitDB table, SQL, transaction, and index operations
+  -> GitHub repository as the database
   -> Git commits as durable history
 ```
 
-Queries execute in the client after GitDB opens and replays committed state.
-Writes become Git commits. GitHub latency and rate limits are part of the
-database tradeoff; GitDB is for low-frequency application data, not hot OLTP.
+GitDB gives serverless code a small RDB shape: schema, rows, indexed selects,
+joins, deletes, transactions, plaintext or encrypted storage, and Git history.
+GitHub latency and rate limits are part of the database tradeoff; GitDB is for
+low-frequency application data, not hot OLTP.
 
 ## Why GitDB
 
@@ -40,7 +40,7 @@ client-side GitHub token.
 
 | Area | Current behavior |
 | --- | --- |
-| Browser entrypoint | `@3xhaust/gitdb/browser` with fetch-based GitHub stores and Web Crypto |
+| Serverless package export | `@3xhaust/gitdb/browser` with fetch-based GitHub stores and Web Crypto |
 | Node entrypoint | `@3xhaust/gitdb` with CLI, local stores, Octokit-backed GitHub stores |
 | App API | `GitDb.open`, `openGitDb`, `defineTable`, typed table handles |
 | Table API | `insert`, `insertMany`, `upsert`, `upsertMany`, `select`, `first`, `deleteWhere` |
@@ -48,10 +48,10 @@ client-side GitHub token.
 | GitHub storage | Plaintext and encrypted manifest/log stores using non-force Git ref updates |
 | Local storage | Plaintext/encrypted stores for Node development and CLI use |
 | Durability | Manifest-gated mutation log replay |
-| Concurrency | Single writer per opened runtime; GitHub writes retry on branch conflicts |
+| Concurrency | Single writer per opened database; GitHub writes retry on branch conflicts |
 | CLI | `gitdb keygen`, `gitdb query`, `gitdb check` |
 
-## Browser And Extension Quick Start
+## Serverless Quick Start
 
 Install:
 
@@ -59,7 +59,7 @@ Install:
 npm install @3xhaust/gitdb
 ```
 
-Use the browser entrypoint when the app has no server:
+Use the browser-safe package export when the app has no server:
 
 ```ts
 import { defineTable, GitDb, GitHubFetchPlaintextStore } from "@3xhaust/gitdb/browser"
@@ -96,7 +96,7 @@ await todos.upsert({ done: false, id: "t1", title: "Ship extension sync" })
 const openTodos = await todos.select({ done: false })
 ```
 
-Encrypted browser mode:
+Encrypted serverless mode:
 
 ```ts
 import {
@@ -226,12 +226,13 @@ when it is missing, write real Git commits, then read the data back from GitHub.
 ```bash
 corepack pnpm benchmark
 GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
+GITDB_BENCH_ROWS=250 GITDB_BENCH_GITHUB_ROWS=25 corepack pnpm benchmark:compare:github
 ```
 
-Benchmarks show operation timings for plaintext and encrypted stores: insert,
-filtered select, join, and filtered delete on the same row count. GitHub writes
-are still network-bound because they become commits, so read the local numbers
-as client runtime cost before the GitHub round trip.
+Benchmarks show operation timings for local and live GitHub stores: insert,
+filtered select, join, and filtered delete over real rows. The GitHub profile
+writes plaintext and encrypted data to an actual repository, so those rows
+include API latency and Git commit time.
 
 ## Documentation
 

@@ -3,11 +3,10 @@
 Benchmarks answer one practical question: when GitDB has a small database open,
 how long do common operations take?
 
-The operation table is the easiest place to start. It measures plaintext and
-encrypted stores with the same 250-row dataset, then times insert, filtered
-select, join, and filtered delete. GitHub-backed writes add network time because
-they become commits; these local numbers show the client runtime cost before
-that network round trip.
+The operation table is the easiest place to start. It measures local plaintext,
+local encrypted, live GitHub plaintext, and live GitHub encrypted stores, then
+times insert, filtered select, join, and filtered delete. GitHub rows include the
+network round trip and Git commit time because the repository is the database.
 
 ## Commands
 
@@ -17,10 +16,16 @@ Run the current local benchmark:
 GITDB_BENCH_ROWS=250 corepack pnpm benchmark:evaluate
 ```
 
-Refresh website JSON and Markdown comparison evidence:
+Refresh local website JSON and Markdown comparison evidence:
 
 ```bash
 GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
+```
+
+Refresh website evidence with live GitHub network timings:
+
+```bash
+GITDB_BENCH_ROWS=250 GITDB_BENCH_GITHUB_ROWS=25 corepack pnpm benchmark:compare:github
 ```
 
 Run release gates:
@@ -37,10 +42,10 @@ CI gate because single-row transaction scenarios intentionally take time:
 GITDB_BENCH_ROWS=10000 corepack pnpm benchmark:gate
 ```
 
-Optional live GitHub database benchmarking remains credential-gated:
+Run the GitHub-profile evidence gate after refreshing live results:
 
 ```bash
-GITDB_BENCH_GITHUB_ROWS=8 corepack pnpm benchmark:github
+corepack pnpm benchmark:gate:github
 ```
 
 ## Current Evidence
@@ -48,8 +53,12 @@ GITDB_BENCH_GITHUB_ROWS=8 corepack pnpm benchmark:github
 Captured on 2026-06-15 KST with:
 
 ```bash
-GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
+GITDB_BENCH_ROWS=250 GITDB_BENCH_GITHUB_ROWS=25 corepack pnpm benchmark:compare:github
 ```
+
+Live GitHub evidence wrote to
+[`3x-haust/gitdb-live-benchmark-db`](https://github.com/3x-haust/gitdb-live-benchmark-db)
+under `gitdb/live-benchmark-20260615T052802Z/`.
 
 Runtime metadata:
 
@@ -60,18 +69,22 @@ Runtime metadata:
 | CPU | Apple M5 |
 | Repeat | 1 |
 | Warmup | 0 |
+| Local rows | 250 |
+| GitHub rows | 25 |
 
 | Scenario | Rows | Write ms | Writes/s | Query ms | Reopen ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| local plaintext transaction batch | 250 | 1223.22 | 204.38 | 5.76 | 50.99 |
-| local encrypted transaction batch | 250 | 2234.08 | 111.90 | 2.09 | 49.07 |
-| table upsert() single transactions | 250 | 9363.28 | 26.70 | 0.48 | 91.75 |
-| table insert() single transactions | 250 | 8148.12 | 30.68 | 0.18 | 49.34 |
-| table insertMany bulk transaction | 250 | 964.60 | 259.17 | 0.10 | 64.77 |
-| table upsertMany bulk transaction | 250 | 2310.09 | 108.22 | 0.24 | 91.70 |
-| table indexed equality lookup | 250 | 973.04 | 256.93 | 0.18 | 61.81 |
-| local plaintext reopen checkpoint | 250 | 996.78 | 250.81 | 0.81 | 36.83 |
-| local plaintext compaction | 250 | 112.88 | 2214.73 | 0.75 | 24.24 |
+| local plaintext transaction batch | 250 | 1052.05 | 237.63 | 2.45 | 32.18 |
+| local encrypted transaction batch | 250 | 2049.45 | 121.98 | 0.72 | 38.05 |
+| table upsert() single transactions | 250 | 9382.46 | 26.65 | 0.73 | 87.55 |
+| table insert() single transactions | 250 | 8189.76 | 30.53 | 0.17 | 47.95 |
+| table insertMany bulk transaction | 250 | 1172.61 | 213.20 | 0.06 | 41.14 |
+| table upsertMany bulk transaction | 250 | 2216.96 | 112.77 | 0.16 | 86.97 |
+| table indexed equality lookup | 250 | 1135.00 | 220.26 | 0.18 | 65.94 |
+| local plaintext reopen checkpoint | 250 | 986.52 | 253.42 | 2.80 | 52.79 |
+| local plaintext compaction | 250 | 95.07 | 2629.73 | 0.64 | 20.49 |
+| github plaintext tree commits | 25 | 5204.18 | 4.80 | 1.53 | 3075.29 |
+| github encrypted tree commits | 25 | 2658.97 | 9.40 | 2.05 | 11653.09 |
 
 ## Operation Timings
 
@@ -80,14 +93,22 @@ this call take?"
 
 | Mode | Operation | Data rows | Rows returned/changed | Time ms |
 | --- | --- | ---: | ---: | ---: |
-| plaintext | insert rows in one transaction | 250 | 250 | 932.04 |
-| plaintext | select one team's rows | 250 | 25 | 0.19 |
-| plaintext | join people to teams | 250 | 250 | 2.19 |
-| plaintext | delete one team's rows | 250 | 25 | 25.67 |
-| encrypted | insert rows in one transaction | 250 | 250 | 2257.36 |
-| encrypted | select one team's rows | 250 | 25 | 0.07 |
-| encrypted | join people to teams | 250 | 250 | 1.01 |
-| encrypted | delete one team's rows | 250 | 25 | 28.08 |
+| github plaintext | insert rows to GitHub | 25 | 25 | 4819.20 |
+| github plaintext | select one team's rows from GitHub | 25 | 3 | 2502.74 |
+| github plaintext | join rows after GitHub read | 25 | 25 | 2598.04 |
+| github plaintext | delete one team's rows on GitHub | 25 | 3 | 7359.05 |
+| github encrypted | insert rows to GitHub | 25 | 25 | 2478.51 |
+| github encrypted | select one team's rows from GitHub | 25 | 3 | 12698.05 |
+| github encrypted | join rows after GitHub read | 25 | 25 | 12338.65 |
+| github encrypted | delete one team's rows on GitHub | 25 | 3 | 14208.38 |
+| plaintext | insert rows in one transaction | 250 | 250 | 1048.42 |
+| plaintext | select one team's rows | 250 | 25 | 0.63 |
+| plaintext | join people to teams | 250 | 250 | 1.87 |
+| plaintext | delete one team's rows | 250 | 25 | 26.65 |
+| encrypted | insert rows in one transaction | 250 | 250 | 2398.01 |
+| encrypted | select one team's rows | 250 | 25 | 0.48 |
+| encrypted | join people to teams | 250 | 250 | 0.72 |
+| encrypted | delete one team's rows | 250 | 25 | 21.54 |
 
 ## Previous Baseline Comparison
 
@@ -96,14 +117,13 @@ The same-row previous runtime baseline is stored in
 
 | Scenario | Previous writes/s | Current writes/s | Change | Write ms change | Query ms change |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| local plaintext transaction batch | 173.14 | 204.38 | +18.04% | +15.28% | +82.53% |
-| local encrypted transaction batch | 328.09 | 111.90 | -65.89% | -193.19% | +51.45% |
-| table indexed equality lookup | 46.49 | 256.93 | +452.65% | +81.90% | +86.23% |
+| local plaintext transaction batch | 173.14 | 237.63 | +37.25% | +27.14% | +92.57% |
+| local encrypted transaction batch | 328.09 | 121.98 | -62.82% | -168.96% | +83.39% |
+| table indexed equality lookup | 46.49 | 220.26 | +373.79% | +78.89% | +86.37% |
 
-The main product takeaway is still simple: batch writes are the path to use, and
-queries over an already opened runtime are small local operations. Encrypted
-write setup costs more because GitDB seals manifest/log payloads, while
-encrypted select and join after open stay in the same local runtime path.
+The main product takeaway is simple: GitHub is usable as the durable database
+for low-frequency app data, but every live GitHub operation pays API and commit
+latency. Keep hot UI reads on an opened database and batch writes when possible.
 
 ## Bulk API Delta
 
@@ -112,10 +132,10 @@ committing every row independently:
 
 | Path | Writes/s | Compared with upsert() |
 | --- | ---: | ---: |
-| `upsert()` per row | 26.70 | 1.00x |
-| `insert()` per row | 30.68 | 1.15x |
-| `insertMany()` | 259.17 | 9.71x |
-| `upsertMany()` | 108.22 | 4.05x |
+| `upsert()` per row | 26.65 | 1.00x |
+| `insert()` per row | 30.53 | 1.15x |
+| `insertMany()` | 213.20 | 8.00x |
+| `upsertMany()` | 112.77 | 4.23x |
 
 For application code, prefer `insertMany()` and `upsertMany()` when a workflow can
 commit a logical batch as one transaction.
@@ -148,5 +168,12 @@ commit a logical batch as one transaction.
 - plaintext insert, select, join, and delete operation timings
 - encrypted insert, select, join, and delete operation timings
 
-It also validates positive finite numeric fields, conservative latency
+`benchmark:gate:github` validates the same local contract plus:
+
+- live GitHub plaintext scenario
+- live GitHub encrypted scenario
+- live GitHub plaintext insert, select, join, and delete operation timings
+- live GitHub encrypted insert, select, join, and delete operation timings
+
+Both gates validate positive finite numeric fields, conservative latency
 thresholds, and repeat metadata when a JSON evidence envelope is provided.
