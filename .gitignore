@@ -8,3 +8,5 @@ coverage
 *.tsbuildinfo
 .omo
 plans
+.omc
+.claude

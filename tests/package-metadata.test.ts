@@ -16,7 +16,7 @@ describe("npm publish metadata", () => {
     expect(metadata.homepage).toBe("https://3x-haust.github.io/gitdb/")
     expect(metadata.bin).toEqual({ gitdb: "dist/src/cli/main.js" })
     expect(metadata.files).toEqual(["dist/src", "README.md", "docs", "examples"])
-    expect(metadata.publishConfig).toEqual({ access: "public", provenance: true })
+    expect(metadata.publishConfig).toEqual({ access: "public" })
     expect(metadata.repository.url).toBe("git+https://github.com/3x-haust/gitdb.git")
     expect(rootExport).toEqual({
       import: "./dist/src/index.js",
