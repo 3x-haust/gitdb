@@ -10,3 +10,5 @@ coverage
 plans
 .omc
 .claude
+.playwright-mcp
+gitdb-site-*.png

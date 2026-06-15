@@ -9,6 +9,7 @@ describe("npm publish metadata", () => {
 
     // When: publish metadata is inspected before packing.
     const rootExport = metadata.exports["."]
+    const browserExport = metadata.exports["./browser"]
 
     // Then: Node and TypeScript consumers get an explicit package surface.
     expect(metadata.main).toBe("./dist/src/index.js")
@@ -21,6 +22,10 @@ describe("npm publish metadata", () => {
     expect(rootExport).toEqual({
       import: "./dist/src/index.js",
       types: "./dist/src/index.d.ts",
+    })
+    expect(browserExport).toEqual({
+      import: "./dist/src/browser.js",
+      types: "./dist/src/browser.d.ts",
     })
   })
 
@@ -144,15 +149,28 @@ describe("npm publish metadata", () => {
     // Given: npm package metadata is the install contract.
     const metadata = packageJson
     const rootExport = metadata.exports["."]
+    const browserExport = metadata.exports["./browser"]
 
     // When/Then: consumers get an ESM package without test/site/evidence payloads.
     expect(metadata.type).toBe("module")
     expect(rootExport).not.toHaveProperty("require")
+    expect(browserExport).not.toHaveProperty("require")
     expect(metadata.files).toEqual(["dist/src", "README.md", "docs", "examples"])
     expect(metadata.files).not.toContain("site")
     expect(metadata.files).not.toContain("tests")
     expect(metadata.files).not.toContain("plans")
     expect(metadata.files).not.toContain("evidence")
     expect(metadata.files).not.toContain(".omo")
+  })
+
+  it("publishes a browser-safe GitHub database entrypoint", async () => {
+    // Given: extensions and serverless web apps need a Node-free import path.
+    const browserEntry = await readFile("src/browser.ts", "utf8")
+
+    // When/Then: the entrypoint exposes only GitHub, Web Crypto, and core GitDB APIs.
+    expect(browserEntry).toContain("GitHubFetchPlaintextStore")
+    expect(browserEntry).toContain("GitHubFetchEncryptedStore")
+    expect(browserEntry).toContain("createWebAesGcmCipher")
+    expect(browserEntry).not.toMatch(/node:|LocalPlaintextStore|LocalEncryptedStore|Octokit/)
   })
 })

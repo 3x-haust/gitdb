@@ -169,6 +169,21 @@ describe("PostgreSQL facade removal", () => {
     }
   })
 
+  it("keeps the two live examples on the browser-compatible GitHub store", async () => {
+    // Given: the examples are the executable contract for GitHub-as-database usage.
+    const plaintext = await readFile("examples/api-plaintext/index.mjs", "utf8")
+    const encrypted = await readFile("examples/api-encrypted/index.mjs", "utf8")
+
+    // When/Then: both examples use fetch/Web Crypto stores instead of Node-only Octokit stores.
+    expect(plaintext).toContain("../../dist/src/browser.js")
+    expect(plaintext).toContain("GitHubFetchPlaintextStore")
+    expect(plaintext).not.toMatch(/Octokit|GitHubPlaintextStore/)
+    expect(encrypted).toContain("../../dist/src/browser.js")
+    expect(encrypted).toContain("GitHubFetchEncryptedStore")
+    expect(encrypted).toContain("createWebAesGcmCipher")
+    expect(encrypted).not.toMatch(/Octokit|GitHubEncryptedStore|createAesGcmCipher/)
+  })
+
   it("removes stale generated-example paths from tool config", async () => {
     for (const file of ["biome.json", ".gitignore"]) {
       const config = await readFile(file, "utf8")

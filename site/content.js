@@ -3,9 +3,9 @@ export const languages = ["en", "ko"]
 export const content = {
   en: {
     locale: "en-US",
-    title: "GitDB - Git as a database runtime",
+    title: "GitDB - GitHub as an application database",
     description:
-      "GitDB is a local database runtime with table APIs, manifest-gated logs, page snapshots, equality indexes, compaction, and GitHub audit sync.",
+      "GitDB lets extensions, static apps, agents, and small tools use a GitHub repository as their database.",
     matrixBoundaryLabel: "Boundary",
     matrixGuaranteeLabel: "Guarantee",
     benchmarkMeta:
@@ -17,10 +17,10 @@ export const content = {
       "actions.api": "API docs",
       "actions.install": "npm install",
       "actions.source": "View source",
-      "api.eyebrow": "First-party GitDB",
-      "api.noteLocal": "Local reads and writes stay inside the runtime.",
-      "api.noteRemote": "GitHub receives committed database state as auditable Git history.",
-      "api.subtitle": "Use GitDB tables for app code and bulk methods for throughput.",
+      "api.eyebrow": "Browser-ready GitDB",
+      "api.noteLocal": "Queries run after GitDB opens and replays committed GitHub state.",
+      "api.noteRemote": "Writes become Git commits in the database repository.",
+      "api.subtitle": "Use the browser entrypoint when the app has no server.",
       "benchmark.axisFaster": "faster",
       "benchmark.axisSlower": "slower",
       "benchmark.eyebrow": "Measured performance",
@@ -37,9 +37,9 @@ export const content = {
       "guarantees.capability": "Capability",
       "guarantees.current": "Current guarantee",
       "guarantees.eyebrow": "Guarantee matrix",
-      "guarantees.heading": "Storage-engine boundaries are explicit.",
+      "guarantees.heading": "GitHub is the durable database store.",
       "guarantees.intro":
-        "GitDB is scoped as a single-writer local runtime with durable, auditable repository sync. Derived data can be rebuilt; committed logs and manifests are the source of truth.",
+        "GitDB stores committed database state in a GitHub repository. The manifest and mutation logs are the source of truth; derived indexes and snapshots can be rebuilt.",
       "guarantees.row.compaction.boundary": "Local plaintext store",
       "guarantees.row.compaction.capability": "Compaction",
       "guarantees.row.compaction.current":
@@ -52,10 +52,9 @@ export const content = {
       "guarantees.row.durability.capability": "Durability",
       "guarantees.row.durability.current":
         "Manifest-gated replay with checkpoint validation on reopen.",
-      "guarantees.row.github.boundary": "Audit storage, not SELECT hot path",
-      "guarantees.row.github.capability": "GitHub sync",
-      "guarantees.row.github.current":
-        "Remote writes use Git tree commits and non-force ref updates.",
+      "guarantees.row.github.boundary": "GitHub latency and rate limits apply",
+      "guarantees.row.github.capability": "GitHub database",
+      "guarantees.row.github.current": "Writes use Git tree commits and non-force ref updates.",
       "guarantees.row.indexes.boundary": "Derived data for safe equality lookups",
       "guarantees.row.indexes.capability": "Indexes",
       "guarantees.row.indexes.current":
@@ -67,21 +66,21 @@ export const content = {
       "guarantees.row.transactions.capability": "Transactions",
       "guarantees.row.transactions.current":
         "Serialized mutations become visible only after manifest advance.",
-      "hero.eyebrow": "Git repo as database storage",
+      "hero.eyebrow": "GitHub repository as database",
       "hero.lede":
-        "A table-first local database runtime that writes committed state into a GitHub repository, without putting every query on the network path.",
+        "Use GitHub as application storage from an extension, static app, agent, or small tool. GitDB gives it tables, SQL, transactions, encrypted mode, and real Git commits.",
       "hero.metric.bulk": "Bulk upsert",
       "hero.metric.index": "Indexed lookup",
-      "hero.metric.write": "Local batch writes/s",
+      "hero.metric.write": "Runtime writes/s",
       "hero.proof.api.body":
         "App code uses GitDB tables directly: no ORM-style compatibility layer, no fake SQL server surface.",
-      "hero.proof.api.title": "Only GitDB API",
+      "hero.proof.api.title": "GitDB API only",
       "hero.proof.audit.body":
-        "Plaintext and encrypted examples write real commits into a separate database repo.",
-      "hero.proof.audit.title": "GitHub-backed audit",
+        "Plaintext and encrypted stores write manifest/log state through Git tree commits.",
+      "hero.proof.audit.title": "Real GitHub commits",
       "hero.proof.local.body":
-        "Reads, writes, indexes, snapshots, and compaction run locally; GitHub is durable history.",
-      "hero.proof.local.title": "Local runtime first",
+        "The browser export uses fetch and Web Crypto, so extension service workers can write directly to GitHub.",
+      "hero.proof.local.title": "Serverless client",
       "language.label": "Language",
       "nav.api": "API",
       "nav.benchmarks": "Benchmarks",
@@ -89,25 +88,25 @@ export const content = {
       "nav.guarantees": "Guarantees",
       "nav.runtime": "Runtime",
       "runtime.eyebrow": "Runtime shape",
-      "runtime.heading": "GitHub stores history; GitDB owns the database runtime.",
+      "runtime.heading": "GitHub is the database repository; GitDB is the client runtime.",
       "runtime.step.api.body": "Tables, insertMany(), upsertMany(), and direct SQL queries.",
-      "runtime.step.api.title": "Table API",
+      "runtime.step.api.title": "Client API",
       "runtime.step.audit.body":
-        "Git tree commits sync durable state without putting queries on the network path.",
-      "runtime.step.audit.title": "Remote audit",
+        "Git tree commits advance manifest and log state in the repository.",
+      "runtime.step.audit.title": "Git commits",
       "runtime.step.engine.body":
-        "SQL execution, serialized mutations, equality indexes, and reopen snapshots.",
-      "runtime.step.engine.title": "Local engine",
+        "SQL execution, serialized mutations, equality indexes, and replay on open.",
+      "runtime.step.engine.title": "Client runtime",
       "runtime.step.store.body":
-        "Manifest-gated mutation logs, page snapshots, compaction, and encrypted files.",
-      "runtime.step.store.title": "Storage boundary",
+        "GitHub plaintext or encrypted manifest/log files are the persisted database.",
+      "runtime.step.store.title": "Repository store",
     },
   },
   ko: {
     locale: "ko-KR",
-    title: "GitDB - Git을 데이터베이스 런타임으로",
+    title: "GitDB - GitHub를 애플리케이션 데이터베이스로",
     description:
-      "GitDB는 테이블 API, manifest 기반 로그, 페이지 스냅샷, equality index, compaction, GitHub audit sync를 제공하는 로컬 데이터베이스 런타임입니다.",
+      "GitDB는 extension, static app, agent, 작은 tool이 GitHub 저장소를 데이터베이스로 쓰게 해줍니다.",
     matrixBoundaryLabel: "경계",
     matrixGuaranteeLabel: "보장",
     benchmarkMeta:
@@ -119,10 +118,10 @@ export const content = {
       "actions.api": "API 문서",
       "actions.install": "npm 설치",
       "actions.source": "소스 보기",
-      "api.eyebrow": "GitDB 전용 API",
-      "api.noteLocal": "읽기와 쓰기는 런타임 안에서 로컬로 처리됩니다.",
-      "api.noteRemote": "GitHub에는 커밋된 DB 상태가 검증 가능한 Git 이력으로 남습니다.",
-      "api.subtitle": "앱 코드는 GitDB 테이블을 쓰고, 처리량이 필요한 곳은 bulk 메서드를 씁니다.",
+      "api.eyebrow": "브라우저용 GitDB",
+      "api.noteLocal": "GitDB가 GitHub 상태를 열고 replay한 뒤 query를 실행합니다.",
+      "api.noteRemote": "Write는 database repository의 Git commit이 됩니다.",
+      "api.subtitle": "서버가 없는 앱에서는 browser entrypoint를 씁니다.",
       "benchmark.axisFaster": "빠름",
       "benchmark.axisSlower": "느림",
       "benchmark.eyebrow": "측정된 성능",
@@ -139,9 +138,9 @@ export const content = {
       "guarantees.capability": "기능",
       "guarantees.current": "현재 보장",
       "guarantees.eyebrow": "보장 매트릭스",
-      "guarantees.heading": "스토리지 엔진의 경계를 명확히 둡니다.",
+      "guarantees.heading": "GitHub가 durable database store입니다.",
       "guarantees.intro":
-        "GitDB는 durable하고 audit 가능한 repository sync를 가진 single-writer 로컬 런타임입니다. 파생 데이터는 다시 만들 수 있고, 커밋된 로그와 manifest가 진짜 원본입니다.",
+        "GitDB는 커밋된 database state를 GitHub repository에 저장합니다. Manifest와 mutation log가 원본이고, index와 snapshot은 다시 만들 수 있습니다.",
       "guarantees.row.compaction.boundary": "로컬 plaintext store",
       "guarantees.row.compaction.capability": "Compaction",
       "guarantees.row.compaction.current":
@@ -154,10 +153,10 @@ export const content = {
       "guarantees.row.durability.capability": "내구성",
       "guarantees.row.durability.current":
         "Reopen 시 checkpoint 검증과 manifest 기반 replay로 복구합니다.",
-      "guarantees.row.github.boundary": "SELECT hot path가 아니라 audit storage",
-      "guarantees.row.github.capability": "GitHub sync",
+      "guarantees.row.github.boundary": "GitHub latency와 rate limit이 적용됩니다",
+      "guarantees.row.github.capability": "GitHub database",
       "guarantees.row.github.current":
-        "원격 쓰기는 Git tree commit과 non-force ref update를 사용합니다.",
+        "Write는 Git tree commit과 non-force ref update를 사용합니다.",
       "guarantees.row.indexes.boundary": "안전한 equality lookup을 위한 파생 데이터",
       "guarantees.row.indexes.capability": "Index",
       "guarantees.row.indexes.current":
@@ -170,21 +169,21 @@ export const content = {
       "guarantees.row.transactions.capability": "Transaction",
       "guarantees.row.transactions.current":
         "직렬화된 mutation은 manifest가 전진한 뒤에만 보입니다.",
-      "hero.eyebrow": "Git repo를 데이터베이스 저장소로",
+      "hero.eyebrow": "GitHub 저장소를 데이터베이스로",
       "hero.lede":
-        "모든 쿼리마다 네트워크 왕복을 만들지 않고, 커밋된 상태를 GitHub repository에 남기는 table-first 로컬 데이터베이스 런타임입니다.",
+        "Extension, static app, agent, 작은 tool에서 GitHub를 애플리케이션 저장소로 씁니다. GitDB는 table, SQL, transaction, encrypted mode, 실제 Git commit을 제공합니다.",
       "hero.metric.bulk": "Bulk upsert",
       "hero.metric.index": "Indexed lookup",
-      "hero.metric.write": "로컬 batch writes/s",
+      "hero.metric.write": "Runtime writes/s",
       "hero.proof.api.body":
         "앱 코드는 GitDB 테이블을 직접 씁니다. ORM식 호환 계층이나 가짜 SQL 서버 표면은 없습니다.",
       "hero.proof.api.title": "GitDB API만",
       "hero.proof.audit.body":
-        "암호화/비암호화 예제는 별도 database repo에 실제 commit을 남깁니다.",
-      "hero.proof.audit.title": "GitHub audit",
+        "Plaintext/encrypted store가 manifest와 log를 Git tree commit으로 씁니다.",
+      "hero.proof.audit.title": "실제 GitHub commit",
       "hero.proof.local.body":
-        "읽기, 쓰기, index, snapshot, compaction은 로컬에서 돌고 GitHub는 durable history입니다.",
-      "hero.proof.local.title": "로컬 런타임 우선",
+        "Browser export는 fetch와 Web Crypto만 써서 extension service worker에서도 GitHub에 직접 씁니다.",
+      "hero.proof.local.title": "서버 없는 client",
       "language.label": "언어",
       "nav.api": "API",
       "nav.benchmarks": "벤치마크",
@@ -192,18 +191,18 @@ export const content = {
       "nav.guarantees": "보장",
       "nav.runtime": "런타임",
       "runtime.eyebrow": "런타임 구조",
-      "runtime.heading": "GitHub는 이력을 저장하고, 데이터베이스 런타임은 GitDB가 담당합니다.",
+      "runtime.heading": "GitHub는 database repository이고, GitDB는 client runtime입니다.",
       "runtime.step.api.body": "Table, insertMany(), upsertMany(), 직접 SQL query를 제공합니다.",
-      "runtime.step.api.title": "Table API",
+      "runtime.step.api.title": "Client API",
       "runtime.step.audit.body":
-        "Git tree commit으로 durable state를 sync하고 query hot path에는 네트워크를 넣지 않습니다.",
-      "runtime.step.audit.title": "원격 audit",
+        "Git tree commit으로 manifest와 log state를 repository에 전진시킵니다.",
+      "runtime.step.audit.title": "Git commit",
       "runtime.step.engine.body":
-        "SQL 실행, 직렬화된 mutation, equality index, reopen snapshot을 처리합니다.",
-      "runtime.step.engine.title": "로컬 엔진",
+        "SQL 실행, 직렬화된 mutation, equality index, open 시 replay를 처리합니다.",
+      "runtime.step.engine.title": "Client runtime",
       "runtime.step.store.body":
-        "Manifest 기반 mutation log, page snapshot, compaction, encrypted file을 관리합니다.",
-      "runtime.step.store.title": "스토리지 경계",
+        "GitHub plaintext/encrypted manifest와 log 파일이 persisted database입니다.",
+      "runtime.step.store.title": "Repository store",
     },
   },
 }

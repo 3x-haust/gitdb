@@ -1,11 +1,10 @@
-import { Octokit } from "@octokit/rest"
 import { z } from "zod"
 import {
-  createAesGcmCipher,
+  createWebAesGcmCipher,
   defineTable,
   GitDb,
-  GitHubEncryptedStore,
-} from "../../dist/src/index.js"
+  GitHubFetchEncryptedStore,
+} from "../../dist/src/browser.js"
 
 const DEFAULT_DATABASE_REPO = "gitdb-example-db"
 
@@ -28,8 +27,8 @@ const Account = defineTable({
 })
 
 const config = githubConfig("encrypted")
-const cipher = createAesGcmCipher(requiredEnv("GITDB_KEY"))
-const store = new GitHubEncryptedStore(config, cipher)
+const cipher = await createWebAesGcmCipher(requiredEnv("GITDB_KEY"))
+const store = new GitHubFetchEncryptedStore(config, cipher)
 const db = await GitDb.open({ store, syncSchema: true, tables: [Account] })
 const accounts = db.table(Account)
 
@@ -47,7 +46,7 @@ if (leaksPlaintext) {
 
 const activeAccounts = await readRowsFromGitHub(async () => {
   const verificationDb = await GitDb.open({
-    store: new GitHubEncryptedStore(config, cipher),
+    store: new GitHubFetchEncryptedStore(config, cipher),
     tables: [Account],
   })
   return await verificationDb.table(Account).select({ status: "active" })
@@ -88,17 +87,31 @@ function requiredEnv(name, fallback) {
 }
 
 async function readGitHubFile(config, path) {
-  const octokit = new Octokit({ auth: config.token })
-  const response = await octokit.repos.getContent({
-    owner: config.owner,
-    path,
-    ref: config.branch,
-    repo: config.repo,
+  const response = await fetch(githubContentsUrl(config, path), {
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${config.token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
   })
-  if (Array.isArray(response.data) || response.data.type !== "file") {
+  if (!response.ok) {
+    throw new Error(`GitHub path read failed for ${path}: ${response.status}`)
+  }
+
+  const payload = await response.json()
+  if (Array.isArray(payload) || payload.type !== "file" || typeof payload.content !== "string") {
     throw new Error(`GitHub path is not a file: ${path}`)
   }
-  return Buffer.from(response.data.content, "base64").toString("utf8")
+  return Buffer.from(payload.content, "base64").toString("utf8")
+}
+
+function githubContentsUrl(config, path) {
+  const encodedPath = path
+    .split("/")
+    .map((part) => encodeURIComponent(part))
+    .join("/")
+  const ref = encodeURIComponent(config.branch)
+  return `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${encodedPath}?ref=${ref}`
 }
 
 async function readRowsFromGitHub(selectRows, expectedCount) {

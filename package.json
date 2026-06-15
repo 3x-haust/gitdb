@@ -1,7 +1,7 @@
 {
   "name": "@3xhaust/gitdb",
   "version": "0.1.0",
-  "description": "Git-backed local database runtime with auditable storage, SQL, and table APIs.",
+  "description": "Use a GitHub repository as an application database.",
   "type": "module",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
@@ -10,6 +10,10 @@
     ".": {
       "types": "./dist/src/index.d.ts",
       "import": "./dist/src/index.js"
+    },
+    "./browser": {
+      "types": "./dist/src/browser.d.ts",
+      "import": "./dist/src/browser.js"
     }
   },
   "bin": {

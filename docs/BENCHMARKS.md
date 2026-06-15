@@ -1,8 +1,9 @@
 # GitDB Benchmarks
 
-Benchmarks separate local execution from remote durability. Queries and planning
-run in the local runtime; GitHub is a durable sync and audit layer, not the
-per-query hot path.
+Benchmarks measure the GitDB client runtime after state is opened from a store.
+GitHub-backed databases are intentionally network-bound on writes because each
+commit advances repository history. These numbers are for the local execution
+and replay path, not a claim that GitHub behaves like a low-latency OLTP server.
 
 ## Commands
 
@@ -32,7 +33,7 @@ CI gate because single-row transaction scenarios intentionally take time:
 GITDB_BENCH_ROWS=10000 corepack pnpm benchmark:gate
 ```
 
-Optional live GitHub storage benchmarking remains credential-gated:
+Optional live GitHub database benchmarking remains credential-gated:
 
 ```bash
 GITDB_BENCH_GITHUB_ROWS=8 corepack pnpm benchmark:github

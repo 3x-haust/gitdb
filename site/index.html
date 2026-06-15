@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GitDB - Git as a database runtime</title>
+    <title>GitDB - GitHub as an application database</title>
     <meta
       id="meta-description"
       name="description"
-      content="GitDB is a local database runtime with table APIs, manifest-gated logs, page snapshots, equality indexes, compaction, and GitHub audit sync."
+      content="GitDB lets extensions, static apps, agents, and small tools use a GitHub repository as their database."
     />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
@@ -35,11 +35,11 @@
       <section class="hero" aria-labelledby="hero-title">
         <img class="hero-map" src="./assets/runtime-map.svg" alt="" aria-hidden="true" />
         <div class="hero-inner">
-          <p class="eyebrow" data-i18n="hero.eyebrow">Git repo as database storage</p>
+          <p class="eyebrow" data-i18n="hero.eyebrow">GitHub repository as database</p>
           <h1 id="hero-title">GitDB</h1>
           <p class="lede" data-i18n="hero.lede">
-            A table-first local database runtime that writes committed state into a GitHub repository,
-            without putting every query on the network path.
+            Use GitHub as application storage from an extension, static app, agent, or small tool.
+            GitDB gives it tables, SQL, transactions, encrypted mode, and real Git commits.
           </p>
           <div class="actions">
             <a class="button primary" href="https://www.npmjs.com/package/@3xhaust/gitdb" data-i18n="actions.install">
@@ -54,27 +54,27 @@
           </div>
           <ul class="proof-list" aria-label="GitDB runtime proof points">
             <li>
-              <strong data-i18n="hero.proof.local.title">Local runtime first</strong>
+              <strong data-i18n="hero.proof.local.title">Serverless client</strong>
               <span data-i18n="hero.proof.local.body">
-                Reads, writes, indexes, snapshots, and compaction run locally; GitHub is durable history.
+                The browser export uses fetch and Web Crypto, so extension service workers can write directly to GitHub.
               </span>
             </li>
             <li>
-              <strong data-i18n="hero.proof.api.title">Only GitDB API</strong>
+              <strong data-i18n="hero.proof.api.title">GitDB API only</strong>
               <span data-i18n="hero.proof.api.body">
                 App code uses GitDB tables directly: no ORM-style compatibility layer, no fake SQL server surface.
               </span>
             </li>
             <li>
-              <strong data-i18n="hero.proof.audit.title">GitHub-backed audit</strong>
+              <strong data-i18n="hero.proof.audit.title">Real GitHub commits</strong>
               <span data-i18n="hero.proof.audit.body">
-                Plaintext and encrypted examples write real commits into a separate database repo.
+                Plaintext and encrypted stores write manifest/log state through Git tree commits.
               </span>
             </li>
           </ul>
           <dl class="metric-strip" aria-label="Current benchmark highlights">
             <div>
-              <dt data-i18n="hero.metric.write">Local batch writes/s</dt>
+              <dt data-i18n="hero.metric.write">Runtime writes/s</dt>
               <dd id="hero-raw-wps">loading</dd>
             </div>
             <div>
@@ -92,10 +92,10 @@
       <section class="guarantees" id="guarantees">
         <div class="section-heading">
           <p class="eyebrow" data-i18n="guarantees.eyebrow">Guarantee matrix</p>
-          <h2 data-i18n="guarantees.heading">Storage-engine boundaries are explicit.</h2>
+          <h2 data-i18n="guarantees.heading">GitHub is the durable database store.</h2>
           <p data-i18n="guarantees.intro">
-            GitDB is scoped as a single-writer local runtime with durable, auditable repository sync.
-            Derived data can be rebuilt; committed logs and manifests are the source of truth.
+            GitDB stores committed database state in a GitHub repository. The manifest and mutation
+            logs are the source of truth; derived indexes and snapshots can be rebuilt.
           </p>
         </div>
         <div class="matrix-wrap">
@@ -139,9 +139,9 @@
                 <td data-i18n="guarantees.row.compaction.boundary">Local plaintext store</td>
               </tr>
               <tr>
-                <td data-i18n="guarantees.row.github.capability">GitHub sync</td>
-                <td data-i18n="guarantees.row.github.current">Remote writes use Git tree commits and non-force ref updates.</td>
-                <td data-i18n="guarantees.row.github.boundary">Audit storage, not SELECT hot path</td>
+                <td data-i18n="guarantees.row.github.capability">GitHub database</td>
+                <td data-i18n="guarantees.row.github.current">Writes use Git tree commits and non-force ref updates.</td>
+                <td data-i18n="guarantees.row.github.boundary">GitHub latency and rate limits apply</td>
               </tr>
             </tbody>
           </table>
@@ -183,42 +183,42 @@
       <section class="runtime" id="runtime">
         <div class="section-heading">
           <p class="eyebrow" data-i18n="runtime.eyebrow">Runtime shape</p>
-          <h2 data-i18n="runtime.heading">GitHub stores history; GitDB owns the database runtime.</h2>
+          <h2 data-i18n="runtime.heading">GitHub is the database repository; GitDB is the client runtime.</h2>
         </div>
         <div class="runtime-rail" aria-label="Runtime pipeline">
           <article>
             <span>01</span>
-            <h3 data-i18n="runtime.step.api.title">Table API</h3>
+            <h3 data-i18n="runtime.step.api.title">Client API</h3>
             <p data-i18n="runtime.step.api.body">Tables, insertMany(), upsertMany(), and direct SQL queries.</p>
           </article>
           <article>
             <span>02</span>
-            <h3 data-i18n="runtime.step.engine.title">Local engine</h3>
-            <p data-i18n="runtime.step.engine.body">SQL execution, serialized mutations, equality indexes, and reopen snapshots.</p>
+            <h3 data-i18n="runtime.step.engine.title">Client runtime</h3>
+            <p data-i18n="runtime.step.engine.body">SQL execution, serialized mutations, equality indexes, and replay on open.</p>
           </article>
           <article>
             <span>03</span>
-            <h3 data-i18n="runtime.step.store.title">Storage boundary</h3>
-            <p data-i18n="runtime.step.store.body">Manifest-gated mutation logs, page snapshots, compaction, and encrypted files.</p>
+            <h3 data-i18n="runtime.step.store.title">Repository store</h3>
+            <p data-i18n="runtime.step.store.body">GitHub plaintext or encrypted manifest/log files are the persisted database.</p>
           </article>
           <article>
             <span>04</span>
-            <h3 data-i18n="runtime.step.audit.title">Remote audit</h3>
-            <p data-i18n="runtime.step.audit.body">Git tree commits sync durable state without putting queries on the network path.</p>
+            <h3 data-i18n="runtime.step.audit.title">Git commits</h3>
+            <p data-i18n="runtime.step.audit.body">Git tree commits advance manifest and log state in the repository.</p>
           </article>
         </div>
       </section>
 
       <section class="api-band" id="api">
         <div class="section-heading">
-          <p class="eyebrow" data-i18n="api.eyebrow">First-party GitDB</p>
-          <h2 data-i18n="api.subtitle">Use GitDB tables for app code and bulk methods for throughput.</h2>
+          <p class="eyebrow" data-i18n="api.eyebrow">Browser-ready GitDB</p>
+          <h2 data-i18n="api.subtitle">Use the browser entrypoint when the app has no server.</h2>
         </div>
         <div class="api-note" aria-label="API scope">
-          <span data-i18n="api.noteLocal">Local reads and writes stay inside the runtime.</span>
-          <span data-i18n="api.noteRemote">GitHub receives committed database state as auditable Git history.</span>
+          <span data-i18n="api.noteLocal">Queries run after GitDB opens and replays committed GitHub state.</span>
+          <span data-i18n="api.noteRemote">Writes become Git commits in the database repository.</span>
         </div>
-        <pre><code>import { defineTable, GitDb, LocalPlaintextStore } from "@3xhaust/gitdb"
+        <pre><code>import { defineTable, GitDb, GitHubFetchPlaintextStore } from "@3xhaust/gitdb/browser"
 import { z } from "zod"
 
 const PersonRow = z.object({
@@ -236,7 +236,13 @@ const Person = defineTable({
 })
 
 const db = await GitDb.open({
-  store: new LocalPlaintextStore({ root: ".gitdb" }),
+  store: new GitHubFetchPlaintextStore({
+    branch: "main",
+    owner: "your-github-user",
+    prefix: "gitdb/v1",
+    repo: "my-extension-db",
+    token: userProvidedGithubToken,
+  }),
   syncSchema: true,
   tables: [Person],
 })

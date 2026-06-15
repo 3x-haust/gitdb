@@ -6,8 +6,9 @@ contract.
 
 ## Public API
 
-The root package export is the stable consumer surface. Treat anything outside
-this list as internal unless a future release documents it here.
+The root package export is the Node consumer surface. The browser subpath is the
+stable serverless/extension surface. Treat anything outside these lists as
+internal unless a future release documents it here.
 
 - `GitDb`
 - `openGitDb`
@@ -33,6 +34,21 @@ this list as internal unless a future release documents it here.
 
 GitDB is ESM-only. The npm root export provides `import` and `types`; it does
 not provide a CommonJS `require` condition.
+
+The `@3xhaust/gitdb/browser` export includes the shared runtime API plus:
+
+- `GitHubFetchPlaintextStore`
+- `GitHubFetchEncryptedStore`
+- `createWebAesGcmCipher`
+- `WebAesGcmCipher`
+- `GitHubFetch`
+- `GitHubFetchStoreOptions`
+- `GitHubFetchTreeCommitInput`
+- `GitHubFetchTreeCommitResult`
+- `GitHubFetchTreeEntry`
+
+The browser export intentionally excludes local filesystem stores, Node crypto,
+CLI helpers, and Octokit-backed classes.
 
 ## Storage Format
 

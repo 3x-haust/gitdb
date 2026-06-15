@@ -10,8 +10,8 @@ feat: rebuild GitDB as a first-party database runtime
 
 Summary:
 
-- Removes the old adapter positioning and documents GitDB as a storage-engine
-  runtime over repository-backed durability.
+- Removes the old adapter positioning and documents GitDB as a runtime for using
+  a GitHub repository as application database storage.
 - Adds store contract v2, manifest-gated batch commits, local writer locks,
   GitHub tree-commit sync, page snapshots, equality indexes, compaction, and a
   first-party table API with bulk write methods.
@@ -23,21 +23,22 @@ Reviewer focus:
 - Storage commit boundary: manifest sequence remains the source of truth.
 - Recovery: stale snapshots and indexes are ignored or rebuilt from committed
   logs.
-- Positioning: GitHub is durable audit storage, not the SELECT hot path.
+- Positioning: GitHub is the database repository; latency and rate limits are
+  explicit tradeoffs.
 - Release safety: live npm publish requires the `npm-publish` environment and
   npm trusted publisher setup.
 
 ## Architecture
 
-GitDB is now framed as "GitHub Repo + DB Runtime" instead of a wire-protocol
-shell over files. The runtime owns:
+GitDB is now framed as "GitHub repository as database + GitDB client runtime"
+instead of a wire-protocol shell over files. The runtime owns:
 
 - serialized transactions and manifest-gated visibility;
 - local atomic writes, stale lock recovery, and store capability metadata;
 - replayable mutation logs and checkpointed visible snapshots;
 - rebuildable primary and secondary equality indexes;
 - local plaintext compaction with checkpoint-first ordering;
-- GitHub Git Database tree, commit, and non-force ref update sync;
+- GitHub Git Database tree, commit, and non-force ref updates;
 - typed `GitDb` and table APIs for app code.
 
 The public contract is documented in `docs/ENGINE_CONTRACT.md`,
@@ -89,7 +90,7 @@ Old external adapter positioning is intentionally not part of this release.
 
 - GitDB remains experimental and is not a mature distributed OLTP database.
 - Local writes are single-writer with stale lock recovery.
-- GitHub sync is an audit/durability path, not a per-query network path.
+- GitHub writes are repository commits, so GitHub latency and rate limits apply.
 - SQL support is intentionally bounded to the current runtime subset.
 - Encrypted compaction is not enabled until encrypted checkpoint restore lands.
 - Live GitHub benchmarks, npm publish, GitHub releases, and Pages release
