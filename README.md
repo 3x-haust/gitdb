@@ -216,6 +216,13 @@ Run the bundled example:
 corepack pnpm example
 ```
 
+This builds the package and runs the plaintext API example plus two encrypted
+API examples:
+
+- `examples/api-local`
+- `examples/api-encrypted`
+- `examples/api-encrypted-reopen`
+
 Run local benchmarks:
 
 ```bash

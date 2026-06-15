@@ -18,11 +18,12 @@ const Person = defineEntity({
     name: "STRING",
     team_id: "STRING",
   },
+  indexes: [{ columns: ["team_id"], name: "people_team_id_idx" }],
   primaryKey: "id",
   tableName: "people",
 })
 
-const root = await mkdtemp(join(tmpdir(), "gitdb-local-runtime-"))
+const root = await mkdtemp(join(tmpdir(), "gitdb-api-local-"))
 
 try {
   const entities = [Team, Person]
@@ -32,8 +33,19 @@ try {
     synchronize: true,
   })
 
-  await dataSource.getRepository(Team).insertMany([{ id: "t1", name: "Storage" }])
-  await dataSource.getRepository(Person).insertMany([{ id: "p1", name: "Lin", team_id: "t1" }])
+  const teams = dataSource.getRepository(Team)
+  const people = dataSource.getRepository(Person)
+
+  await teams.insertMany([
+    { id: "t1", name: "Storage" },
+    { id: "t2", name: "Runtime" },
+  ])
+  await people.insertMany([
+    { id: "p1", name: "Lin", team_id: "t1" },
+    { id: "p2", name: "Ada", team_id: "t2" },
+    { id: "p3", name: "Grace", team_id: "t1" },
+  ])
+  await people.saveMany([{ id: "p2", name: "Ada Lovelace", team_id: "t2" }])
 
   const joined = await dataSource.query(
     "SELECT people.name AS person, teams.name AS team FROM people JOIN teams ON people.team_id = teams.id",
@@ -45,9 +57,10 @@ try {
   })
 
   const summary = {
+    example: "api-local",
     joined,
     mode: "local-plaintext",
-    reopenedPeople: await reopened.getRepository(Person).find(),
+    reopenedPeople: await reopened.getRepository(Person).find({ where: { team_id: "t1" } }),
     status: "ok",
   }
   process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`)

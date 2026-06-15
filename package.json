@@ -18,7 +18,8 @@
   "files": [
     "dist/src",
     "README.md",
-    "docs"
+    "docs",
+    "examples"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json",
@@ -29,8 +30,11 @@
     "benchmark:site": "GITDB_SITE_OUTPUT=site/benchmark.json corepack pnpm benchmark:evaluate > /dev/null",
     "benchmark:github": "corepack pnpm build && node scripts/benchmark.mjs --github",
     "check": "biome check . && tsc --noEmit",
-    "example": "corepack pnpm example:local-runtime",
-    "example:local-runtime": "corepack pnpm build && node examples/local-runtime/index.mjs",
+    "example": "corepack pnpm example:api",
+    "example:api": "corepack pnpm build && node examples/api-local/index.mjs && node examples/api-encrypted/index.mjs && node examples/api-encrypted-reopen/index.mjs",
+    "example:api-local": "corepack pnpm build && node examples/api-local/index.mjs",
+    "example:api-encrypted": "corepack pnpm build && node examples/api-encrypted/index.mjs",
+    "example:api-encrypted-reopen": "corepack pnpm build && node examples/api-encrypted-reopen/index.mjs",
     "format": "biome check --write .",
     "pack:dry-run": "corepack pnpm build && COREPACK_ENABLE_STRICT=0 npm pack --dry-run --json",
     "publish:dry-run": "corepack pnpm build && COREPACK_ENABLE_STRICT=0 npm publish --dry-run --access public",

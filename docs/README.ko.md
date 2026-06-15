@@ -45,7 +45,7 @@ writer, range-heavy analytics, multi-node coordination이 필요한 워크로드
 | Compaction | local plaintext page snapshot 뒤 log segment 삭제 |
 | Concurrency | local single-writer, multiple readers, stale lock recovery, distributed OLTP 아님 |
 | CLI | `gitdb keygen`, `gitdb query`, `gitdb check` |
-| Example | `examples/local-runtime`의 first-party local runtime 예제 |
+| Example | `examples/api-local`, `examples/api-encrypted`, `examples/api-encrypted-reopen` |
 | Package | npm exports, bin, pack dry-run, publish dry-run 설정 |
 
 ## 저장소 구조
@@ -122,8 +122,9 @@ result는 committed row 기준으로 재빌드됩니다.
 corepack pnpm example
 ```
 
-예제는 local plaintext store를 열고, `teams`와 `people`을 쓰고, join을 실행한 뒤
-store를 다시 열어 JSON summary를 출력합니다.
+예제는 패키지를 빌드한 뒤 plaintext API 예제와 암호화 API 예제 2개를 차례로
+실행합니다. 각 예제는 JSON summary를 출력하며, 암호화 reopen 예제는 잘못된 키
+거부와 plaintext 누출 없음까지 확인합니다.
 
 ## CLI
 

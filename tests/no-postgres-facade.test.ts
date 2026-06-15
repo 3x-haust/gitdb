@@ -136,15 +136,34 @@ describe("PostgreSQL facade removal", () => {
       expect(name).not.toMatch(/facade|express-prisma/i)
       expect(command).not.toMatch(/facade|prisma|postgres|pg\b/i)
     }
-    expect(scripts.example).toBe("corepack pnpm example:local-runtime")
-    expect(scripts["example:local-runtime"]).toBe(
-      "corepack pnpm build && node examples/local-runtime/index.mjs",
+    expect(scripts.example).toBe("corepack pnpm example:api")
+    expect(scripts["example:api"]).toBe(
+      "corepack pnpm build && node examples/api-local/index.mjs && node examples/api-encrypted/index.mjs && node examples/api-encrypted-reopen/index.mjs",
     )
+    expect(scripts["example:api-local"]).toBe(
+      "corepack pnpm build && node examples/api-local/index.mjs",
+    )
+    expect(scripts["example:api-encrypted"]).toBe(
+      "corepack pnpm build && node examples/api-encrypted/index.mjs",
+    )
+    expect(scripts["example:api-encrypted-reopen"]).toBe(
+      "corepack pnpm build && node examples/api-encrypted-reopen/index.mjs",
+    )
+    expect(scripts).not.toHaveProperty("example:local-runtime")
   })
 
   it("removes the old wire-protocol service and generated ORM example files", async () => {
-    const removedPaths = ["src/protocol", "src/http", "examples/express-prisma"]
-    const requiredPaths = ["examples/local-runtime/index.mjs"]
+    const removedPaths = [
+      "src/protocol",
+      "src/http",
+      "examples/express-prisma",
+      "examples/local-runtime",
+    ]
+    const requiredPaths = [
+      "examples/api-local/index.mjs",
+      "examples/api-encrypted/index.mjs",
+      "examples/api-encrypted-reopen/index.mjs",
+    ]
 
     for (const path of removedPaths) {
       await expect(exists(path)).resolves.toBe(false)

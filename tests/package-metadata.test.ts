@@ -15,7 +15,7 @@ describe("npm publish metadata", () => {
     expect(metadata.types).toBe("./dist/src/index.d.ts")
     expect(metadata.homepage).toBe("https://3x-haust.github.io/gitdb/")
     expect(metadata.bin).toEqual({ gitdb: "dist/src/cli/main.js" })
-    expect(metadata.files).toEqual(["dist/src", "README.md", "docs"])
+    expect(metadata.files).toEqual(["dist/src", "README.md", "docs", "examples"])
     expect(metadata.publishConfig).toEqual({ access: "public", provenance: true })
     expect(metadata.repository.url).toBe("git+https://github.com/3x-haust/gitdb.git")
     expect(rootExport).toEqual({
@@ -145,7 +145,7 @@ describe("npm publish metadata", () => {
     // When/Then: consumers get an ESM package without test/site/evidence payloads.
     expect(metadata.type).toBe("module")
     expect(rootExport).not.toHaveProperty("require")
-    expect(metadata.files).toEqual(["dist/src", "README.md", "docs"])
+    expect(metadata.files).toEqual(["dist/src", "README.md", "docs", "examples"])
     expect(metadata.files).not.toContain("site")
     expect(metadata.files).not.toContain("tests")
     expect(metadata.files).not.toContain("plans")
