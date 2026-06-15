@@ -92,13 +92,12 @@ Cleanup policy:
 
 ## npm Trusted Publishing
 
-The package metadata is configured for public npm publishing with provenance:
+The package metadata is configured for public npm publishing:
 
 ```json
 {
   "publishConfig": {
-    "access": "public",
-    "provenance": true
+    "access": "public"
   }
 }
 ```
@@ -129,7 +128,8 @@ permissions:
 The release job should run `corepack pnpm check`, `corepack pnpm test`,
 `corepack pnpm build`, `corepack pnpm pack:dry-run`, and then `npm publish
 --access public` only from a `v*` tag-gated release path.
-Trusted publishing automatically uses OIDC for authentication and provenance.
+Trusted publishing automatically uses OIDC for authentication and provenance in
+GitHub Actions.
 Official reference: https://docs.npmjs.com/trusted-publishers/
 
 ## GitHub Release
