@@ -1,4 +1,4 @@
-import { benchmarkLabels, content, languages } from "./content.js"
+import { benchmarkLabels, benchmarkModes, content, languages, operationLabels } from "./content.js"
 
 const DEFAULT_LANGUAGE = "en"
 const STORAGE_KEY = "gitdb-language"
@@ -108,9 +108,37 @@ function render(data) {
     indexed?.joinMs === undefined ? "n/a" : `${formatNumber(indexed.joinMs)} ms`,
   )
   setText("benchmark-meta", metadataText(data.current?.metadata))
+  renderOperations(data.operations ?? [])
   renderComparisons(comparisons, scenarios)
   renderRows(scenarios)
   renderBars(scenarios)
+}
+
+function renderOperations(operations) {
+  const target = document.getElementById("operation-rows")
+  if (target === null) {
+    return
+  }
+  target.replaceChildren()
+  if (operations.length === 0) {
+    const row = document.createElement("tr")
+    row.append(tableCell(activeContent().benchmarkPending, "left"))
+    row.append(tableCell("n/a"))
+    row.append(tableCell("n/a"))
+    row.append(tableCell("n/a"))
+    row.append(tableCell("n/a"))
+    target.append(row)
+    return
+  }
+  for (const item of operations) {
+    const row = document.createElement("tr")
+    row.append(tableCell(operationModeLabel(item), "left"))
+    row.append(tableCell(operationLabel(item), "left"))
+    row.append(tableCell(rowCountLabel(item.rows)))
+    row.append(tableCell(rowCountLabel(item.resultRows)))
+    row.append(tableCell(`${formatNumber(item.timeMs)} ms`))
+    target.append(row)
+  }
 }
 
 function renderComparisons(comparisons, scenarios) {
@@ -249,6 +277,18 @@ function comparisonLabel(item, scenarios) {
 
 function scenarioLabel(item) {
   return benchmarkLabels[activeLanguage]?.[item.key] ?? item.label
+}
+
+function operationModeLabel(item) {
+  return benchmarkModes[activeLanguage]?.[item.mode] ?? item.mode
+}
+
+function operationLabel(item) {
+  return operationLabels[activeLanguage]?.[item.key] ?? item.operation
+}
+
+function rowCountLabel(value) {
+  return typeof value === "number" ? formatTemplate(activeContent().rowCount, { value }) : "n/a"
 }
 
 function metadataText(metadata) {

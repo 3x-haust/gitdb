@@ -8,6 +8,16 @@ export function formatComparisonMarkdown(evidence) {
       `| ${item.scenario} | ${fixed(item.baseline.writesPerSecond)} | ${fixed(item.current.writesPerSecond)} | ${formatPct(item.writesPerSecondChangePct)} | ${formatPct(item.writeMsChangePct)} | ${formatPct(item.joinMsChangePct)} |`,
     )
   }
+  if (evidence.operations.length > 0) {
+    lines.push("")
+    lines.push("| Mode | Operation | Data rows | Rows returned/changed | Time ms |")
+    lines.push("| --- | --- | ---: | ---: | ---: |")
+    for (const item of evidence.operations) {
+      lines.push(
+        `| ${item.mode} | ${item.operation} | ${item.rows} | ${item.resultRows} | ${fixed(item.timeMs)} |`,
+      )
+    }
+  }
   if (evidence.current.metadata !== null) {
     lines.push("")
     lines.push(formatRuntimeMetadata(evidence.current.metadata))

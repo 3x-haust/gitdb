@@ -109,6 +109,18 @@ describe("benchmark evaluator", () => {
           "compaction",
         ].join(", "),
       )
+      expect(result.stdout).toContain(
+        [
+          "checked operations: plaintext-insert-batch",
+          "plaintext-select-filter",
+          "plaintext-join",
+          "plaintext-delete-filter",
+          "encrypted-insert-batch",
+          "encrypted-select-filter",
+          "encrypted-join",
+          "encrypted-delete-filter",
+        ].join(", "),
+      )
     } finally {
       await rm(root, { force: true, recursive: true })
     }
@@ -123,6 +135,7 @@ describe("benchmark evaluator", () => {
         input,
         `${JSON.stringify({
           generatedAt: "2026-06-14T00:00:00.000Z",
+          operations: benchmarkOperations(),
           scenarios: [
             benchmarkRow("local plaintext throttled visible snapshots"),
             benchmarkRow("local encrypted mutation log"),
@@ -153,6 +166,7 @@ describe("benchmark evaluator", () => {
 function completeBenchmarkEvidence() {
   return {
     metadata: { repeatCount: 3 },
+    operations: benchmarkOperations(),
     results: [
       benchmarkRow("local plaintext throttled visible snapshots"),
       benchmarkRow("local encrypted mutation log"),
@@ -164,6 +178,30 @@ function completeBenchmarkEvidence() {
       benchmarkRow("local plaintext reopen checkpoint"),
       benchmarkRow("local plaintext compaction"),
     ],
+  }
+}
+
+function benchmarkOperations() {
+  return [
+    benchmarkOperation("plaintext-insert-batch", "plaintext", "insert rows in one transaction"),
+    benchmarkOperation("plaintext-select-filter", "plaintext", "select one team's rows"),
+    benchmarkOperation("plaintext-join", "plaintext", "join people to teams"),
+    benchmarkOperation("plaintext-delete-filter", "plaintext", "delete one team's rows"),
+    benchmarkOperation("encrypted-insert-batch", "encrypted", "insert rows in one transaction"),
+    benchmarkOperation("encrypted-select-filter", "encrypted", "select one team's rows"),
+    benchmarkOperation("encrypted-join", "encrypted", "join people to teams"),
+    benchmarkOperation("encrypted-delete-filter", "encrypted", "delete one team's rows"),
+  ]
+}
+
+function benchmarkOperation(key: string, mode: string, operation: string) {
+  return {
+    key,
+    mode,
+    operation,
+    resultRows: 25,
+    rows: 250,
+    timeMs: 5,
   }
 }
 

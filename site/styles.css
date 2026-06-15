@@ -394,6 +394,23 @@ tbody tr:last-child td {
   margin: 0 auto 22px;
 }
 
+.operation-table-wrap {
+  margin-bottom: 22px;
+}
+
+.operation-table {
+  min-width: 860px;
+}
+
+.operation-table td:nth-child(1),
+.operation-table td:nth-child(2) {
+  font-weight: 780;
+}
+
+.operation-table td:nth-child(1) {
+  color: var(--green);
+}
+
 .comparison {
   flex: 1;
   min-width: 0;

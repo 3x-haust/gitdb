@@ -8,7 +8,7 @@ import { defineTable, GitDb } from "../dist/src/index.js"
 import { GitDbEngine } from "../dist/src/sql/engine.js"
 import { LocalEncryptedStore } from "../dist/src/storage/local-encrypted-store.js"
 import { LocalPlaintextStore } from "../dist/src/storage/local-plaintext-store.js"
-import { requiredEnv, result, time } from "./benchmark-utils.mjs"
+import { operationResult, requiredEnv, result, time } from "./benchmark-utils.mjs"
 
 const TeamRow = z.object({
   id: z.string(),
@@ -54,6 +54,29 @@ export async function benchEngine({ encrypted = false, rows, snapshotPolicy }) {
       queryMs,
       reopenMs,
     )
+  })
+}
+
+export async function benchOperationTimings({ encrypted = false, rows, snapshotPolicy }) {
+  return await withRoot("gitdb-operation-bench-", async (root) => {
+    const mode = encrypted ? "encrypted" : "plaintext"
+    const store = encrypted ? encryptedStore(root) : new LocalPlaintextStore({ root })
+    const engine = await GitDbEngine.open({ snapshotPolicy, store })
+    await createTables(engine)
+
+    const insertMs = await time(async () => insertRowsInTransaction(engine, rows))
+    const selectedRows = countRowsForTeam(rows, 1)
+    const selectMs = await time(async () => assertFilteredSelect(engine, selectedRows))
+    const joinMs = await time(async () => assertJoin(engine, rows))
+    const deletedRows = countRowsForTeam(rows, 9)
+    const deleteMs = await time(async () => assertFilteredDelete(engine, deletedRows))
+
+    return [
+      operationRow(mode, "insert-batch", "insert rows in one transaction", rows, rows, insertMs),
+      operationRow(mode, "select-filter", "select one team's rows", rows, selectedRows, selectMs),
+      operationRow(mode, "join", "join people to teams", rows, rows, joinMs),
+      operationRow(mode, "delete-filter", "delete one team's rows", rows, deletedRows, deleteMs),
+    ]
   })
 }
 
@@ -237,6 +260,21 @@ async function assertIndexedLookup(people) {
   }
 }
 
+async function assertFilteredSelect(target, expectedRows) {
+  const response = await execute(target, "SELECT * FROM people WHERE team_id = 't1'")
+  const rows = Array.isArray(response.rows) ? response.rows : []
+  if (rows.length !== expectedRows || rows.some((row) => row.team_id !== "t1")) {
+    throw new Error("filtered select returned unexpected rows")
+  }
+}
+
+async function assertFilteredDelete(target, expectedRows) {
+  const response = await execute(target, "DELETE FROM people WHERE team_id = 't9'")
+  if (response.rowCount !== expectedRows) {
+    throw new Error(`expected ${expectedRows} deleted rows, got ${response.rowCount}`)
+  }
+}
+
 async function assertTableJoin(db, rowCount) {
   const rows = await db.query(
     "SELECT people.name AS person, teams.name AS team FROM people JOIN teams ON people.team_id = teams.id ORDER BY people.name",
@@ -278,4 +316,22 @@ function encryptedStore(root) {
     cipher: createAesGcmCipher(Buffer.alloc(32, 7).toString("base64url")),
     root,
   })
+}
+
+function operationRow(mode, key, operation, rows, resultRows, timeMs) {
+  return operationResult({
+    key: `${mode}-${key}`,
+    mode,
+    operation,
+    resultRows,
+    rows,
+    timeMs,
+  })
+}
+
+function countRowsForTeam(rowCount, teamIndex) {
+  if (rowCount <= teamIndex) {
+    return 0
+  }
+  return Math.floor((rowCount - 1 - teamIndex) / 10) + 1
 }

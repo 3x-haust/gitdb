@@ -151,8 +151,25 @@
       <section class="benchmark-band" id="benchmarks">
         <div class="section-heading">
           <p class="eyebrow" data-i18n="benchmark.eyebrow">Measured performance</p>
-          <h2 data-i18n="benchmark.heading">Benchmarks include the slow path and the intended bulk path.</h2>
+          <h2 data-i18n="benchmark.heading">What common database calls cost on this machine.</h2>
+          <p data-i18n="benchmark.body">
+            Plaintext and encrypted runs use the same row count so the numbers are easy to compare.
+          </p>
           <p id="benchmark-meta">Loading benchmark metadata.</p>
+        </div>
+        <div class="table-wrap operation-table-wrap">
+          <table class="operation-table">
+            <thead>
+              <tr>
+                <th data-i18n="benchmark.mode">Mode</th>
+                <th data-i18n="benchmark.operation">Operation</th>
+                <th data-i18n="benchmark.dataRows">Data set</th>
+                <th data-i18n="benchmark.resultRows">Rows returned/changed</th>
+                <th data-i18n="benchmark.time">Time</th>
+              </tr>
+            </thead>
+            <tbody id="operation-rows"></tbody>
+          </table>
         </div>
         <div class="comparison-grid" id="comparison-grid" aria-label="Previous baseline comparison"></div>
         <div class="benchmark-layout">

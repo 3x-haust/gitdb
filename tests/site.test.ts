@@ -6,7 +6,12 @@ type BenchmarkEvidence = {
   readonly current?: {
     readonly metadata?: unknown
   }
+  readonly operations: readonly BenchmarkOperation[]
   readonly scenarios: readonly BenchmarkScenario[]
+}
+
+type BenchmarkOperation = {
+  readonly key: string
 }
 
 type BenchmarkScenario = {
@@ -34,6 +39,18 @@ describe("website", () => {
       ]),
     )
     expect(parsed.scenarios.length).toBeGreaterThanOrEqual(8)
+    expect(parsed.operations.map((operation) => operation.key)).toEqual(
+      expect.arrayContaining([
+        "plaintext-insert-batch",
+        "plaintext-select-filter",
+        "plaintext-join",
+        "plaintext-delete-filter",
+        "encrypted-insert-batch",
+        "encrypted-select-filter",
+        "encrypted-join",
+        "encrypted-delete-filter",
+      ]),
+    )
     expect(parsed.current?.metadata).toBeDefined()
   })
 
@@ -46,6 +63,7 @@ describe("website", () => {
     expect(workflow).toContain("path: site")
     expect(app).toContain("./benchmark.json")
     expect(app).toContain("./content.js")
+    expect(app).toContain("operation-rows")
     expect(app).toContain("table-indexed-lookup")
     expect(index).toContain('data-language-option="en"')
     expect(index).toContain('data-language-option="ko"')
@@ -59,8 +77,10 @@ describe("website", () => {
     expect(index).toContain("docs/RELEASE.md")
     expect(content).toContain("GitHub repository as database")
     expect(content).toContain("GitHub 저장소를 데이터베이스로")
-    expect(content).toContain("Extension")
-    expect(content).toContain("Serverless")
+    expect(content).toContain("What common database calls cost")
+    expect(content).toContain("자주 쓰는 DB 작업")
+    expect(content).toContain("plaintext-select-filter")
+    expect(content).toContain("encrypted-delete-filter")
     expect(index).not.toMatch(/PostgreSQL|Prisma|facade|postgresql:\/\//i)
     expect(index).not.toMatch(/audit sync|Audit storage/i)
   })
@@ -72,11 +92,20 @@ function isBenchmarkEvidence(value: unknown): value is BenchmarkEvidence {
     value !== null &&
     "scenarios" in value &&
     Array.isArray(value.scenarios) &&
-    value.scenarios.every(isBenchmarkScenario)
+    value.scenarios.every(isBenchmarkScenario) &&
+    "operations" in value &&
+    Array.isArray(value.operations) &&
+    value.operations.every(isBenchmarkOperation)
   )
 }
 
 function isBenchmarkScenario(value: unknown): value is BenchmarkScenario {
+  return (
+    typeof value === "object" && value !== null && "key" in value && typeof value.key === "string"
+  )
+}
+
+function isBenchmarkOperation(value: unknown): value is BenchmarkOperation {
   return (
     typeof value === "object" && value !== null && "key" in value && typeof value.key === "string"
   )

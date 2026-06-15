@@ -19,6 +19,17 @@ export function result(label, rowCount, writeMs, joinMs, reopenMs) {
   }
 }
 
+export function operationResult({ key, mode, operation, resultRows, rows, timeMs }) {
+  return {
+    key,
+    mode,
+    operation,
+    resultRows,
+    rows,
+    timeMs,
+  }
+}
+
 export function scenarioKey(label) {
   const normalized = label.toLowerCase()
   if (normalized.includes("upsertmany") || normalized.includes("upsert many"))
@@ -36,7 +47,7 @@ export function scenarioKey(label) {
   return normalized.replaceAll(/\s+/g, "-")
 }
 
-export function formatMarkdown(items, metadata) {
+export function formatMarkdown(items, metadata, operations = []) {
   const lines = [
     "| Scenario | Rows | Write ms | Writes/s | Query ms | Reopen ms |",
     "| --- | ---: | ---: | ---: | ---: | ---: |",
@@ -45,6 +56,16 @@ export function formatMarkdown(items, metadata) {
     lines.push(
       `| ${item.label} | ${item.rows} | ${fixed(item.writeMs)} | ${fixed(item.writesPerSecond)} | ${fixed(item.joinMs)} | ${fixed(item.reopenMs)} |`,
     )
+  }
+  if (operations.length > 0) {
+    lines.push("")
+    lines.push("| Mode | Operation | Data rows | Rows returned/changed | Time ms |")
+    lines.push("| --- | --- | ---: | ---: | ---: |")
+    for (const item of operations) {
+      lines.push(
+        `| ${item.mode} | ${item.operation} | ${item.rows} | ${item.resultRows} | ${fixed(item.timeMs)} |`,
+      )
+    }
   }
   if (metadata !== undefined) {
     lines.push("")

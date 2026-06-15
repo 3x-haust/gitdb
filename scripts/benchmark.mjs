@@ -3,6 +3,7 @@ import {
   benchCompaction,
   benchEngine,
   benchGitHubPlaintext,
+  benchOperationTimings,
   benchReopen,
   benchTableIndexedLookup,
   benchTableInsertMany,
@@ -32,6 +33,10 @@ const localScenarios = [
 ]
 
 const results = await runBenchmarkPlan(localScenarios)
+const operations = [
+  ...(await benchOperationTimings({ rows, snapshotPolicy })),
+  ...(await benchOperationTimings({ encrypted: true, rows })),
+]
 
 if (args.has("--github")) {
   results.push(await benchGitHubPlaintext(githubRows))
@@ -39,6 +44,7 @@ if (args.has("--github")) {
 
 const evidence = {
   metadata: benchmarkMetadata(),
+  operations,
   results,
 }
 
@@ -50,6 +56,7 @@ if (process.env.GITDB_SITE_OUTPUT !== undefined) {
   await writeJson(process.env.GITDB_SITE_OUTPUT, {
     generatedAt: evidence.metadata.generatedAt,
     metadata: evidence.metadata,
+    operations,
     scenarios: results.map((row) => ({ ...row, key: scenarioKey(row.label) })),
   })
 }
@@ -57,7 +64,7 @@ if (process.env.GITDB_SITE_OUTPUT !== undefined) {
 process.stdout.write(
   args.has("--json")
     ? `${JSON.stringify(evidence, null, 2)}\n`
-    : formatMarkdown(results, evidence.metadata),
+    : formatMarkdown(results, evidence.metadata, operations),
 )
 
 async function runBenchmarkPlan(scenarios) {

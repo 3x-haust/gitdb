@@ -23,6 +23,7 @@ const evidence = buildBenchmarkEvidence({
   current: currentEvidence.results,
   currentLabel: options.currentLabel ?? "current working tree",
   currentMetadata: currentEvidence.metadata,
+  currentOperations: currentEvidence.operations,
   currentSource: currentPath,
 })
 const markdown = formatComparisonMarkdown(evidence)

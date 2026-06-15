@@ -17,9 +17,20 @@ const CURRENT_REQUIRED_SCENARIOS = [
 ]
 
 const COMPLETE_REQUIRED_SCENARIOS = CURRENT_REQUIRED_SCENARIOS
+const REQUIRED_OPERATION_KEYS = [
+  "plaintext-insert-batch",
+  "plaintext-select-filter",
+  "plaintext-join",
+  "plaintext-delete-filter",
+  "encrypted-insert-batch",
+  "encrypted-select-filter",
+  "encrypted-join",
+  "encrypted-delete-filter",
+]
 
 const THRESHOLDS = {
   joinMs: 30_000,
+  operationMs: 120_000,
   reopenMs: 60_000,
   writeMs: 120_000,
   writesPerSecond: 0.01,
@@ -39,6 +50,7 @@ async function main() {
   const required =
     options.profile === "complete" ? COMPLETE_REQUIRED_SCENARIOS : CURRENT_REQUIRED_SCENARIOS
   const rowsByKey = new Map(evidence.results.map((row) => [scenarioKey(row.label), row]))
+  const operationsByKey = new Map(evidence.operations.map((row) => [row.key, row]))
   const checked = []
 
   for (const key of required) {
@@ -49,6 +61,13 @@ async function main() {
     checkThresholds(key, row)
     checked.push(key)
   }
+  for (const key of REQUIRED_OPERATION_KEYS) {
+    const row = operationsByKey.get(key)
+    if (row === undefined) {
+      throw new Error(`missing operation benchmark: ${key}`)
+    }
+    checkOperationThresholds(key, row)
+  }
 
   process.stdout.write(
     [
@@ -56,6 +75,7 @@ async function main() {
       `profile: ${options.profile}`,
       `repeat count: ${evidence.metadata.repeatCount}`,
       `checked scenarios: ${checked.join(", ")}`,
+      `checked operations: ${REQUIRED_OPERATION_KEYS.join(", ")}`,
     ].join("\n"),
   )
   process.stdout.write("\n")
@@ -108,6 +128,7 @@ function parseEvidence(text) {
   const rows = benchmarkRows(parsed)
   return {
     metadata: Array.isArray(parsed) ? { repeatCount: 1 } : metadata(parsed.metadata),
+    operations: Array.isArray(parsed) ? [] : operationRows(parsed.operations),
     results: rows.map((row) => normalizeRow(row)),
   }
 }
@@ -153,6 +174,27 @@ function normalizeRow(value) {
     rows: positiveInteger(value.rows, "rows"),
     writeMs: positiveFiniteNumber(value.writeMs, "writeMs"),
     writesPerSecond: positiveFiniteNumber(value.writesPerSecond, "writesPerSecond"),
+  }
+}
+
+function operationRows(value) {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  return value.map((row) => normalizeOperation(row))
+}
+
+function normalizeOperation(value) {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("operation row must be an object")
+  }
+  return {
+    key: label(value.key),
+    mode: label(value.mode),
+    operation: label(value.operation),
+    resultRows: positiveInteger(value.resultRows, "operation resultRows"),
+    rows: positiveInteger(value.rows, "operation rows"),
+    timeMs: positiveFiniteNumber(value.timeMs, "operation timeMs"),
   }
 }
 
@@ -209,5 +251,11 @@ function checkThresholds(key, row) {
     throw new Error(
       `${key} writesPerSecond ${row.writesPerSecond} is below ${THRESHOLDS.writesPerSecond}`,
     )
+  }
+}
+
+function checkOperationThresholds(key, row) {
+  if (row.timeMs > THRESHOLDS.operationMs) {
+    throw new Error(`${key} timeMs ${row.timeMs} exceeds ${THRESHOLDS.operationMs}`)
   }
 }

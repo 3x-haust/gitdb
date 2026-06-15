@@ -228,9 +228,10 @@ corepack pnpm benchmark
 GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
 ```
 
-Benchmarks measure the local runtime paths. GitHub writes are intentionally
-network-bound and slower; the point is durable GitHub storage, not per-request
-database latency.
+Benchmarks show operation timings for plaintext and encrypted stores: insert,
+filtered select, join, and filtered delete on the same row count. GitHub writes
+are still network-bound because they become commits, so read the local numbers
+as client runtime cost before the GitHub round trip.
 
 ## Documentation
 

@@ -227,8 +227,9 @@ corepack pnpm benchmark
 GITDB_BENCH_ROWS=250 corepack pnpm benchmark:compare
 ```
 
-Benchmark는 local runtime path를 측정합니다. GitHub write는 네트워크 bound라
-느린 것이 정상입니다. 핵심은 빠른 DB 서버가 아니라 GitHub repository storage입니다.
+Benchmark는 같은 row 수에서 plaintext/encrypted store의 insert, filtered select,
+join, filtered delete 시간을 보여줍니다. GitHub write는 commit이라 네트워크 시간이
+더해지므로, local 숫자는 GitHub 왕복 전 client runtime 비용으로 보면 됩니다.
 
 ## 문서
 

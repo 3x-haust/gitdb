@@ -19,6 +19,7 @@ export function buildBenchmarkEvidence({
   current,
   currentLabel,
   currentMetadata,
+  currentOperations,
   currentSource,
 }) {
   const baselineByKey = new Map()
@@ -52,6 +53,7 @@ export function buildBenchmarkEvidence({
     },
     generatedAt: new Date().toISOString(),
     headline: headline(comparisons),
+    operations: currentOperations ?? [],
     scenarios: current.map((row) => ({ ...row, key: siteScenarioKey(row.label) })),
   }
 }
@@ -60,7 +62,8 @@ function parseJsonEvidence(text) {
   const parsed = JSON.parse(text)
   const rows = jsonRows(parsed)
   const metadata = Array.isArray(parsed) ? null : jsonMetadata(parsed.metadata)
-  return { metadata, results: rows.map((row) => normalizeResult(row)) }
+  const operations = Array.isArray(parsed) ? [] : jsonOperations(parsed.operations)
+  return { metadata, operations, results: rows.map((row) => normalizeResult(row)) }
 }
 
 function jsonRows(parsed) {
@@ -79,6 +82,16 @@ function jsonMetadata(value) {
     throw new Error("metadata must be an object")
   }
   return value
+}
+
+function jsonOperations(value) {
+  if (value === undefined) {
+    return []
+  }
+  if (!Array.isArray(value)) {
+    throw new Error("operations must be an array")
+  }
+  return value.map((row) => normalizeOperation(row))
 }
 
 function parseMarkdownResults(text) {
@@ -138,6 +151,17 @@ function normalizeResult(row) {
     rows: finiteNumber(row.rows, "rows"),
     writeMs: finiteNumber(row.writeMs, "writeMs"),
     writesPerSecond: finiteNumber(row.writesPerSecond, "writesPerSecond"),
+  }
+}
+
+function normalizeOperation(row) {
+  return {
+    key: nonEmptyString(row.key, "operation key"),
+    mode: nonEmptyString(row.mode, "operation mode"),
+    operation: nonEmptyString(row.operation, "operation"),
+    resultRows: finiteNumber(row.resultRows, "operation resultRows"),
+    rows: finiteNumber(row.rows, "operation rows"),
+    timeMs: finiteNumber(row.timeMs, "operation timeMs"),
   }
 }
 
@@ -252,4 +276,11 @@ function finiteNumber(value, field) {
     throw new Error(`${field} must be a finite number`)
   }
   return parsed
+}
+
+function nonEmptyString(value, field) {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new Error(`${field} must be a non-empty string`)
+  }
+  return value
 }
