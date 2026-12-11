@@ -27,19 +27,21 @@ await still(32, 32, `<body style="display:grid;place-items:center"><img src="${i
 await still(180, 180, `<body style="display:grid;place-items:center;background:#151514"><img src="${darkIcon}" style="width:112px"></body>`, "public/icon-180.png");
 
 async function shoot(scheme, lang) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
+  const ctx = await browser.newContext({ viewport: { width: 1240, height: 1000 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
   await ctx.addInitScript(([mode, lang]) => {
     localStorage.setItem("axolotl-prefs", JSON.stringify({ state: { mode, lang }, version: 0 }));
     localStorage.setItem("axolotl-consent", JSON.stringify({ state: { choice: "reject" }, version: 0 }));
   }, [scheme, lang]);
   const page = await ctx.newPage();
   await page.goto(url, { waitUntil: "networkidle" });
-  await page.waitForTimeout(2200);
-  await page.addStyleTag({ content: ".hero { grid-template-columns: minmax(0, 1fr) !important; } .hero-copy { display: none; } .repo { width: 860px; }" });
-  await page.waitForTimeout(200);
-  const box = await page.locator(".repo").boundingBox();
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => document.querySelector("vite-error-overlay")?.remove());
+  await page.addStyleTag({ content: "#top .c-text, #top .install, #top .links, #top .d-sub { display: none !important } #top .diff { margin-top: 28px !important } .top { display: none !important }" });
+  await page.waitForTimeout(300);
+  const box = await page.locator("#top").boundingBox();
   const path = join(web, `.shot-${scheme}-${lang}.png`);
-  await page.screenshot({ path, clip: { x: box.x, y: box.y, width: box.width, height: Math.round((box.width * 700) / 1080) } });
+  const width = 1180;
+  await page.screenshot({ path, fullPage: true, clip: { x: box.x - 10, y: box.y - 26, width, height: Math.round((width * 700) / 1080) } });
   await ctx.close();
   return path;
 }
@@ -47,28 +49,24 @@ async function shoot(scheme, lang) {
 for (const scheme of ["light", "dark"]) {
   const shot = await shoot(scheme, "en");
   execFileSync("cwebp", ["-quiet", "-q", "86", "-resize", "2160", "1400", shot, "-o", join(web, `public/card-${scheme}.webp`)]);
-  if (scheme === "light") {
-    const img = `data:image/png;base64,${readFileSync(shot).toString("base64")}`;
-    await still(
-      1200,
-      630,
-      `<body style="background:${JSON.parse(readFileSync(join(web, "project.json"), "utf8")).card.stage.light};position:relative;overflow:hidden">
-        <img src="${img}" style="position:absolute;left:620px;top:96px;width:900px;border-radius:18px;box-shadow:0 30px 80px rgb(40 20 10 / .2)">
-        <div style="position:absolute;left:72px;top:72px;bottom:72px;width:520px;display:flex;flex-direction:column;justify-content:space-between">
-          <div style="display:flex;align-items:center;gap:16px">
-            <span style="width:68px;height:68px;border-radius:17px;background:#151514;display:grid;place-items:center"><img src="${darkIcon}" style="width:44px"></span>
-            <b style="font-size:40px;letter-spacing:-0.02em;color:#131312">GitDB</b>
-          </div>
-          <div>
-            <p style="font-size:60px;font-weight:700;letter-spacing:-0.04em;line-height:1.14;color:#131312">DB 서버,<br>이제 안 띄워도 돼요.</p>
-            <p style="margin-top:24px;font:500 24px ${mono};color:#5f5e58">npm install @3xhaust/gitdb</p>
-          </div>
-        </div>
-      </body>`,
-      "public/og/home.png",
-    );
-  }
   rmSync(shot);
 }
+
+await still(
+  1200,
+  630,
+  `<body style="background:#0c0c0b;color:#e9e7e0;font-family:${mono};position:relative;overflow:hidden">
+    <div style="position:absolute;left:84px;top:0;bottom:0;width:3px;background:#ff7a4d"></div>
+    <div style="position:absolute;left:73px;top:92px;width:25px;height:25px;border-radius:50%;background:#ff7a4d"></div>
+    <div style="position:absolute;left:136px;top:84px;right:72px">
+      <p style="font-size:24px;line-height:1.6"><span style="color:#68665f">commit </span><b style="color:#ff7a4d">cb1551d</b> <span style="color:#ff7a4d">(<b style="color:#7fc98a">HEAD</b> -&gt; main)</span></p>
+      <p style="font-size:24px;line-height:1.6;color:#a3a199">Author: Axolotl</p>
+      <p style="margin-top:48px;font-size:76px;font-weight:700;line-height:1.18;letter-spacing:-0.06em;word-spacing:-0.22em">DB 서버,<br>이제 안 띄워도 돼요.</p>
+      <p style="margin-top:44px;font-size:28px;color:#a3a199"><span style="color:#68665f">$</span> npm install @3xhaust/gitdb</p>
+    </div>
+    <img src="${darkIcon}" style="position:absolute;right:72px;top:84px;width:56px">
+  </body>`,
+  "public/og/home.png",
+);
 await browser.close();
 console.log("wrote icons, card shots and og/home.png");
