@@ -1,6 +1,6 @@
 # GitDB
 
-[English](../README.md) | 한국어 | [Website](https://3x-haust.github.io/gitdb/)
+[English](../README.md) | 한국어 | [Website](https://axolotl.zip/gitdb)
 
 GitDB는 GitHub 저장소를 backend로 쓰는 서버리스 RDB식 데이터베이스입니다.
 데이터는 해당 저장소 안에 커밋된 파일로 남습니다: manifest, replay 가능한

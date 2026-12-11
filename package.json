@@ -5,7 +5,7 @@
   "type": "module",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
-  "homepage": "https://3x-haust.github.io/gitdb/",
+  "homepage": "https://axolotl.zip/gitdb",
   "exports": {
     ".": {
       "types": "./dist/src/index.d.ts",
