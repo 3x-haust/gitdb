@@ -158,27 +158,19 @@ function Hero({ on }: { on: string }) {
         </>
       }
     >
-      <div className="c-text">
-        <p>
-          {L(
-            "GitDB는 앱 데이터를 GitHub 저장소에 저장하는 라이브러리예요.",
-            "GitDB keeps your app's tables in a GitHub repo.",
-          )}
-        </p>
-        <p>
-          {L(
-            "todos.upsert()를 부르면 저장소에 커밋이 하나 생겨요.",
-            "Call todos.upsert() and a commit shows up there.",
-          )}
-        </p>
-      </div>
+      <p className="lede">
+        {L("GitDB는 앱 데이터를 GitHub 저장소에 저장하는 라이브러리예요. ", "GitDB keeps your app's tables in a GitHub repo. ")}
+        {L("", "Call ")}
+        <code>todos.upsert()</code>
+        {L("를 부르면 저장소에 커밋이 하나 생겨요.", " and a commit shows up there.")}
+      </p>
       <Install />
       <div className="links">
         <a href={GITHUB}>GitHub</a>
         <a href={`${DOCS}/API.md`}>{L("API 문서", "API docs")}</a>
         <a href={NPM}>npm</a>
       </div>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, delay: 0.3, ease }}>
+      <motion.div className="hero-log" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, delay: 0.3, ease }}>
         <Diff
           file="gitdb/v1/log"
           sub={L(

@@ -36,7 +36,7 @@ async function shoot(scheme, lang) {
   await page.goto(url, { waitUntil: "networkidle" });
   await page.waitForTimeout(1500);
   await page.evaluate(() => document.querySelector("vite-error-overlay")?.remove());
-  await page.addStyleTag({ content: "#top .c-text, #top .install, #top .links, #top .d-sub { display: none !important } #top .diff { margin-top: 28px !important } .top { display: none !important }" });
+  await page.addStyleTag({ content: "#top .lede, #top .install, #top .links, #top .d-sub { display: none !important } #top .hero-log { margin-top: 36px !important } .top { display: none !important }" });
   await page.waitForTimeout(300);
   const box = await page.locator("#top").boundingBox();
   const path = join(web, `.shot-${scheme}-${lang}.png`);

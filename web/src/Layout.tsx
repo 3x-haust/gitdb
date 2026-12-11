@@ -133,38 +133,42 @@ const Root = styled.div`
 
   .commit { display: grid; grid-template-columns: 44px minmax(0, 1fr); scroll-margin-top: 64px; }
   .graph { position: relative; }
-  .graph::before { content: ""; position: absolute; left: 11px; top: 0; bottom: 0; width: 2px; background: var(--graph); }
-  .commit:first-child .graph::before { top: 9px; }
-  .commit.root .graph::before { bottom: auto; height: 9px; }
-  .node { position: absolute; left: 4px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--page); box-shadow: inset 0 0 0 3px var(--graph); }
+  .graph::before { content: ""; position: absolute; left: 11px; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--graph) 45%, transparent); }
+  .commit:first-child .graph::before { top: 10px; }
+  .commit.root .graph::before { bottom: auto; height: 10px; }
+  .node { position: absolute; left: 6px; top: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--page); box-shadow: inset 0 0 0 2px var(--graph); }
   .commit.on .node { background: var(--graph); }
-  .c-body { padding-bottom: clamp(72px, 9vw, 120px); min-width: 0; }
-  .c-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 13.5px; line-height: 22px; }
+  .c-body { padding-bottom: clamp(112px, 13vw, 180px); min-width: 0; }
+  .c-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 12.5px; line-height: 20px; color: var(--ink-3); }
   .c-hash { color: var(--graph); font-weight: 700; }
   .c-head { color: var(--graph); }
   .c-head b { color: var(--add); font-weight: 700; }
-  .c-who { margin-top: 2px; font-size: 13.5px; color: var(--ink-2); }
-  .c-msg { margin: 26px 0 0; font-size: clamp(26px, 3.1vw, 40px); line-height: 1.2; letter-spacing: -0.03em; }
-  .c-msg.big { font-size: clamp(38px, 6.4vw, 88px); line-height: 1.06; letter-spacing: -0.05em; }
+  .c-who { font-size: 12.5px; line-height: 20px; color: var(--ink-3); }
+  .c-msg { margin: 18px 0 0; max-width: 22em; color: var(--ink); font-size: clamp(28px, 3.5vw, 46px); line-height: 1.18; letter-spacing: -0.035em; }
+  .c-msg.big { margin-top: 26px; max-width: none; font-size: clamp(40px, 6.6vw, 92px); line-height: 1.06; letter-spacing: -0.05em; }
   &[data-lang="ko"] .c-msg { line-height: 1.32; letter-spacing: -0.04em; word-spacing: -0.22em; }
-  &[data-lang="ko"] .c-text, &[data-lang="ko"] .list, &[data-lang="ko"] .steps, &[data-lang="ko"] .note, &[data-lang="ko"] .d-lines { word-spacing: -0.12em; }
+  &[data-lang="ko"] .note, &[data-lang="ko"] .d-lines { word-spacing: -0.12em; }
   &[data-lang="ko"] .c-msg.big { line-height: 1.18; letter-spacing: -0.06em; }
   .c-msg .ln { display: block; }
-  .c-text { margin-top: 22px; max-width: 64ch; display: grid; gap: 4px; color: var(--ink-2); font-size: 15.5px; line-height: 1.75; }
+  .c-text { margin-top: 20px; max-width: 36em; display: grid; gap: 6px; color: var(--ink-2); font: 18px/1.65 var(--sans); letter-spacing: -0.005em; }
+  .lede { margin-top: 28px; max-width: 30em; color: var(--ink-2); font: 21px/1.6 var(--sans); letter-spacing: -0.01em; }
+  .lede code { color: var(--ink); font-size: 0.92em; }
   .c-text strong { color: var(--ink); font-weight: 400; }
 
-  .install { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 30px; font-size: 16px; }
+  .install { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 32px; padding: 12px 14px 12px 18px; border: 1px solid var(--line-2); font-size: 17px; }
   .install code { color: var(--ink); }
   .install .dollar { color: var(--ink-3); margin-right: 10px; }
   .copy { padding: 2px 8px; border: 1px solid var(--line-2); background: none; color: var(--ink-2); font-size: 13px; cursor: pointer; }
   .copy:hover { color: var(--ink); border-color: var(--ink-2); }
-  .links { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 14px; font-size: 15px; }
+  .links { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 16px; font-size: 13.5px; color: var(--ink-2); }
   .links a { text-decoration: none; }
   .links a::before { content: "→ "; color: var(--ink-3); }
   .links a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-  .diff { margin-top: 34px; font-size: 13.5px; line-height: 1.7; }
-  .diff + .diff { margin-top: 26px; }
+  .diff { margin-top: 36px; padding: 16px 20px 18px; border: 1px solid var(--line); background: var(--sel); font-size: 12.5px; line-height: 1.7; min-width: 0; }
+  .hero-log { margin-top: 64px; }
+  .hero-log .diff { margin-top: 0; }
+  .diff + .diff { margin-top: 16px; }
   .d-file { font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
   .d-sub { color: var(--ink-3); }
   .d-lines { margin: 6px 0 0; padding: 0; overflow-x: auto; white-space: pre; }
@@ -183,15 +187,16 @@ const Root = styled.div`
   .tabs + .diff { margin-top: 14px; }
   .fit .diff { margin-top: 0; }
 
-  .list { margin-top: 22px; display: grid; gap: 2px; font-size: 15px; }
+  .list { margin-top: 22px; display: grid; gap: 6px; font: 17px/1.6 var(--sans); }
   .list li { color: var(--ink-2); }
-  .list li::before { content: "- "; color: var(--ink-3); }
-  .steps { margin-top: 26px; display: grid; gap: 0; font-size: 14.5px; border-top: 1px solid var(--line); max-width: 760px; }
+  .list li::before { content: "– "; color: var(--ink-3); }
+  .steps { margin-top: 26px; display: grid; gap: 0; font-size: 14.5px; border-top: 1px solid var(--line); max-width: 760px; font: 16px/1.55 var(--sans); }
   .steps li { display: grid; grid-template-columns: 34px 190px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
   .steps .n { color: var(--ink-3); }
-  .steps code { color: var(--ink); }
+  .steps code { color: var(--ink); font-size: 14px; }
+  .steps .n { font-family: var(--mono); font-size: 13px; padding-top: 2px; }
   .steps span:last-child { color: var(--ink-2); }
-  .note { margin-top: 16px; color: var(--ink-3); font-size: 14px; }
+  .note { margin-top: 16px; color: var(--ink-3); font-size: 13px; }
   .note::before { content: "# "; }
 
   .flow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 28px; font-size: 15px; }
@@ -200,9 +205,9 @@ const Root = styled.div`
   .flow span.soft { font-size: 13.5px; }
 
   .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
-  .split > .diff { margin-top: 34px; }
+  .split > div { min-width: 0; }
 
-  .tree { margin-top: 28px; font-size: 14.5px; line-height: 1.9; white-space: pre; overflow-x: auto; }
+  .tree { margin-top: 28px; padding: 16px 20px; border: 1px solid var(--line); background: var(--sel); font-size: 13px; line-height: 1.9; white-space: pre; overflow-x: auto; }
   .tree .ok { color: var(--add); }
   .tree .skip-row { color: var(--ink-3); }
   .tree .skip-row .f { text-decoration: line-through; }
@@ -237,12 +242,17 @@ const Root = styled.div`
     main { padding-top: 28px; }
     .commit { grid-template-columns: 28px minmax(0, 1fr); }
     .graph::before { left: 7px; }
-    .node { left: 1px; width: 14px; height: 14px; top: 4px; }
-    .c-meta, .c-who { font-size: 12.5px; }
-    .c-text { font-size: 14.5px; }
-    .diff, .tree { font-size: 12px; }
+    .commit:first-child .graph::before { top: 10px; }
+    .node { left: 2px; width: 11px; height: 11px; top: 5px; }
+    .c-meta, .c-who { font-size: 11.5px; }
+    .c-text, .list { font-size: 16px; }
+    .lede { font-size: 18px; }
+    .install { display: flex; padding: 10px 12px; }
+    .diff { padding: 12px 12px 14px; }
+    .hero-log { margin-top: 48px; }
+    .diff, .tree { font-size: 11.5px; }
     .d-lines { white-space: pre-wrap; word-break: break-word; }
-    .install { font-size: 14px; }
+    .install code { font-size: 14px; }
     .bar-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   }
   @media (prefers-reduced-motion: reduce) {

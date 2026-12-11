@@ -31,7 +31,7 @@ export const gitdbDark: Partial<typeof gitdbLight> = {
 export const gitdb = { light: gitdbLight, dark: { ...gitdbLight, ...gitdbDark } };
 
 export const gitdbCss = `
-${cssVars({ ...gitdbLight, font: fonts.mono, mono: fonts.mono })}
+${cssVars({ ...gitdbLight, font: fonts.mono, mono: fonts.mono, sans: fonts.text })}
 &[data-scheme="dark"] {
 ${cssVars(gitdbDark)}
 }
