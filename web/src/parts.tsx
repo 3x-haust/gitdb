@@ -14,14 +14,14 @@ export function useL() {
 export function Mark({ className = "mark" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="15" fill="#151514" />
+      <rect width="64" height="64" rx="15" style={{ fill: "var(--ink, #151514)" }} />
       <path d="M20 18v28" stroke="#ff7a4d" strokeWidth="3" strokeLinecap="round" opacity="0.6" />
       <circle cx="20" cy="18" r="5.5" fill="#ff7a4d" />
-      <circle cx="20" cy="32" r="4.5" fill="#151514" stroke="#ff7a4d" strokeWidth="3" />
-      <circle cx="20" cy="46" r="4.5" fill="#151514" stroke="#ff7a4d" strokeWidth="3" />
-      <rect x="31" y="15" width="18" height="6" rx="3" fill="#efede6" />
-      <rect x="31" y="29" width="14" height="6" rx="3" fill="#efede6" opacity="0.6" />
-      <rect x="31" y="43" width="16" height="6" rx="3" fill="#efede6" opacity="0.6" />
+      <circle cx="20" cy="32" r="4.5" style={{ fill: "var(--ink, #151514)" }} stroke="#ff7a4d" strokeWidth="3" />
+      <circle cx="20" cy="46" r="4.5" style={{ fill: "var(--ink, #151514)" }} stroke="#ff7a4d" strokeWidth="3" />
+      <rect x="31" y="15" width="18" height="6" rx="3" style={{ fill: "var(--page, #efede6)" }} />
+      <rect x="31" y="29" width="14" height="6" rx="3" style={{ fill: "var(--page, #efede6)" }} opacity="0.6" />
+      <rect x="31" y="43" width="16" height="6" rx="3" style={{ fill: "var(--page, #efede6)" }} opacity="0.6" />
     </svg>
   );
 }
