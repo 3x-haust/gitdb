@@ -17,3 +17,4 @@ Keep `gitdb` and `axolotl` side by side (`~/Personal/gitdb`, `~/Personal/axolotl
 - `node web/scripts/share-images.mjs`: redraws `public/og/home.png`, the PNG icons and the card shots from the running dev server (`GITDB_WEB_URL` to point elsewhere).
 
 A push to `main` that touches `web/` runs `.github/workflows/axolotl-site.yml`. It writes this commit into axolotl's `projects.json`, and that commit deploys axolotl.zip.
+- Headline face is self-hosted (OFL, `public/fonts/OFL.txt`). `bash web/scripts/font.sh` (settings in `scripts/font.env`) rebuilds it with every character used in `src/` and `project.json`. Rerun it after changing copy.
