@@ -46,7 +46,7 @@ const H = Math.round((W * 700) / 1080);
 for (const scheme of ["light", "dark"]) {
   const { ctx, page } = await open(scheme, "en", { width: 900, height: 900 }, 2160 / W);
   await page.addStyleTag({
-    content: `.top, .hero-text, footer, #start, #fit, .p-head .seg { display: none !important }
+    content: `.top, .hero-text, footer, #start, #fit, .p-head .seg, .c.next { display: none !important }
       html body { background: transparent !important }
       .hero { display: block !important; min-height: 0 !important; padding: 0 !important }
       .proof { position: fixed !important; left: 40px; top: 40px; width: ${W - 40}px; box-shadow: 0 24px 60px rgb(0 0 0 / 0.12) }`,
@@ -64,11 +64,13 @@ for (const scheme of ["light", "dark"]) {
   await page.addStyleTag({
     content: `.top, .lede, .actions, .p-foot { display: none !important }
       main { padding: 0 56px !important; max-width: none !important }
-      .hero { min-height: 630px !important; padding: 0 !important; gap: 48px !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) !important }
-      .h1 { font-size: 76px !important }
+      .hero { min-height: 630px !important; padding: 0 !important; gap: 48px !important; align-items: center !important; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) !important }
+      .hero-text { padding-top: 0 !important }
+      .h1 { font-size: 64px !important }
       .install { margin-top: 40px !important }
       .install .copy { display: none !important }`,
   });
+  await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(web, "public/og/home.png") });
   await ctx.close();

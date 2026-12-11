@@ -33,8 +33,18 @@ export const gitdbDark: Partial<typeof gitdbLight> = {
 export const gitdb = { light: gitdbLight, dark: { ...gitdbLight, ...gitdbDark } };
 
 export const gitdbCss = `
-${cssVars({ ...gitdbLight, mono: fonts.mono, sans: fonts.text, display: fonts.display })}
+${cssVars({ ...gitdbLight, mono: fonts.mono, sans: fonts.text, display: fonts.display, head: `"GitDB Black Han Sans", ${fonts.text}` })}
 &[data-scheme="dark"] {
 ${cssVars(gitdbDark)}
+}
+`;
+
+export const fontFace = `
+@font-face {
+  font-family: "GitDB Black Han Sans";
+  src: url("/projects/gitdb/fonts/black-han-sans.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
 }
 `;

@@ -14,12 +14,12 @@
   },
   "card": {
     "line": [
-      "DB 서버, 이제 안 띄워도 돼요.",
-      "Skip the database server."
+      "저장하면 커밋이 하나 생깁니다.",
+      "Every save is a commit."
     ],
     "rest": [
-      "GitDB는 앱 데이터를 GitHub 저장소에 저장해요. 저장할 때마다 커밋이 하나 생겨요.",
-      "GitDB keeps your app's tables in a GitHub repo. Every save is a commit."
+      "GitDB는 앱 데이터를 GitHub 저장소에 넣어 두는 라이브러리예요. 따로 띄울 DB 서버는 없어요.",
+      "GitDB keeps your app's data in a GitHub repo. There's no database server to run."
     ],
     "status": [
       "npm 0.1",
@@ -40,17 +40,17 @@
     {
       "path": "",
       "title": [
-        "GitDB: DB 서버 없이 GitHub 저장소에 저장해요",
-        "GitDB: keep your app's data in a GitHub repo"
+        "GitDB: 저장하면 커밋이 하나 생깁니다",
+        "GitDB: every save is a commit"
       ],
       "description": [
-        "DB 서버를 띄우지 않아도 돼요. GitDB는 앱 데이터를 GitHub 저장소에 커밋으로 저장해요. 평문으로 두면 diff로 보고, 암호화하면 GitHub도 못 읽어요.",
-        "Skip the database server. GitDB keeps your app's tables in a GitHub repo, one commit per save. Keep it plaintext and review changes as diffs, or encrypt it so GitHub can't read it."
+        "GitDB는 앱 데이터를 GitHub 저장소에 넣어 두는 라이브러리예요. 테이블을 만들고 SQL로 찾고, 원하면 암호화해요. 따로 띄울 DB 서버는 없어요.",
+        "GitDB keeps your app's data in a GitHub repo. Make tables, query them with SQL, encrypt them if you want. There's no database server to run."
       ],
       "image": "og/home.png",
       "imageAlt": [
-        "GitDB가 저장소에 남긴 SQL 기록",
-        "The SQL that GitDB saved to a repo"
+        "저장 한 번에 커밋 하나: GitDB가 저장소에 남긴 커밋",
+        "One save, one commit: the commits GitDB left in a repo"
       ],
       "schema": {
         "@type": "SoftwareSourceCode",

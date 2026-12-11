@@ -4,7 +4,7 @@ import styled, { createGlobalStyle, useTheme } from "styled-components";
 import { fonts, Link, radius, SiteFooter, useRoute, usePrefs } from "@axolotl/kit";
 
 import { DOCS, GITHUB, NPM } from "./data";
-import { gitdb, gitdbCss } from "./design";
+import { fontFace, gitdb, gitdbCss } from "./design";
 import { Mark, useL, useLang, Wordmark } from "./parts";
 
 function useInitialHash() {
@@ -80,6 +80,7 @@ export function GitdbLayout({ children }: { children: ReactNode }) {
 }
 
 const PageStyle = createGlobalStyle<{ $scheme: "light" | "dark"; $lang: "ko" | "en" }>`
+  ${fontFace}
   html, body { overflow-x: clip; }
   html body {
     background: ${(p) => gitdb[p.$scheme].page};
