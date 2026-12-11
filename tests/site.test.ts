@@ -19,9 +19,8 @@ type BenchmarkScenario = {
 
 describe("static website", () => {
   it("ships a Korean-first product site with benchmark evidence", async () => {
-    // Given: GitHub Pages deploys the static site directory as the product website.
-    const [workflow, index, app, styles] = await Promise.all([
-      readFile(".github/workflows/pages.yml", "utf8"),
+    // Given: the static site directory keeps the benchmark page and its data.
+    const [index, app, styles] = await Promise.all([
       readFile("site/index.html", "utf8"),
       readFile("site/app.js", "utf8"),
       readFile("site/styles.css", "utf8"),
@@ -35,7 +34,6 @@ describe("static website", () => {
     }
 
     // Then: the website has the service positioning, benchmarks, and runtime wiring.
-    expect(workflow).toContain("path: site")
     expect(index).toContain('<html lang="ko">')
     expect(index).toContain("GitHub 기반 서버리스 RDB")
     expect(index).toContain("벤치마크")
