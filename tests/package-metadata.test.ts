@@ -14,7 +14,7 @@ describe("npm publish metadata", () => {
     // Then: Node and TypeScript consumers get an explicit package surface.
     expect(metadata.main).toBe("./dist/src/index.js")
     expect(metadata.types).toBe("./dist/src/index.d.ts")
-    expect(metadata.homepage).toBe("https://3x-haust.github.io/gitdb/")
+    expect(metadata.homepage).toBe("https://axolotl.zip/gitdb")
     expect(metadata.bin).toEqual({ gitdb: "dist/src/cli/main.js" })
     expect(metadata.files).toEqual(["dist/src", "README.md", "docs", "examples"])
     expect(metadata.publishConfig).toEqual({ access: "public" })

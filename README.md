@@ -1,6 +1,6 @@
 # GitDB
 
-English | [한국어](docs/README.ko.md) | [Website](https://3x-haust.github.io/gitdb/)
+English | [한국어](docs/README.ko.md) | [Website](https://axolotl.zip/gitdb)
 
 GitDB is a serverless RDB-like database backed by a GitHub repository. Data is
 stored as committed files in that repository: a manifest, replayable mutation
