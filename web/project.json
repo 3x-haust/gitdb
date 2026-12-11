@@ -1,0 +1,39 @@
+{
+  "id": "gitdb",
+  "name": "GitDB",
+  "mount": "/gitdb",
+  "order": 70,
+  "color": { "light": "#f6f5f1", "dark": "#0d0d0c" },
+  "icon": { "svg": "icon.svg", "png32": "icon-32.png", "touch": "icon-180.png" },
+  "card": {
+    "line": ["GitHub 저장소를 데이터베이스로 써요.", "Use a GitHub repository as your database."],
+    "rest": ["서버 없이 테이블과 SQL을 쓰고, 쓰는 것마다 커밋으로 남아요.", "Tables and SQL with no server. Every write is a commit."],
+    "status": ["npm 0.1", "npm 0.1"],
+    "shot": { "light": "card-light.webp", "dark": "card-dark.webp", "width": 1080, "height": 700 },
+    "stage": {
+      "light": "radial-gradient(80% 110% at 100% 0%, #f9d6c6 0%, transparent 58%), radial-gradient(70% 90% at 0% 100%, #ece6da 0%, transparent 60%), linear-gradient(150deg, #f7f4ee, #f1ebe2)",
+      "dark": "radial-gradient(80% 110% at 100% 0%, rgb(255 122 77 / 0.2) 0%, transparent 58%), radial-gradient(70% 90% at 0% 100%, rgb(255 255 255 / 0.04) 0%, transparent 60%), linear-gradient(150deg, #171615, #1c1916)"
+    }
+  },
+  "pages": [
+    {
+      "path": "",
+      "title": ["GitDB: GitHub 저장소를 데이터베이스로", "GitDB: your GitHub repository as a database"],
+      "description": [
+        "서버 없이 테이블, SQL, 트랜잭션을 쓰는 데이터베이스예요. 데이터는 GitHub 저장소에 커밋으로 남고, 평문이나 암호화로 저장해요.",
+        "A serverless, RDB-like database. Tables, SQL and transactions with no server; data is committed to a GitHub repository, in plaintext or encrypted."
+      ],
+      "image": "og/home.png",
+      "imageAlt": ["GitDB가 저장소에 남긴 변경 기록", "The change log GitDB writes to a repository"],
+      "schema": {
+        "@type": "SoftwareSourceCode",
+        "name": "GitDB",
+        "description": "A serverless, RDB-like database backed by a GitHub repository.",
+        "programmingLanguage": "TypeScript",
+        "runtimePlatform": "Node.js, browsers",
+        "license": "https://opensource.org/license/mit",
+        "codeRepository": "https://github.com/3x-haust/gitdb"
+      }
+    }
+  ]
+}
