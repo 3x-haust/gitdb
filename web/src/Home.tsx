@@ -46,13 +46,13 @@ function Hero() {
           @3xhaust/gitdb 0.1 · MIT
         </motion.p>
         <motion.h1 id="hero-title" {...enter(1)}>
-          <span className="ln">{L("GitHub 저장소가", "Your GitHub repo")}</span>
-          <span className="ln">{L("곧 데이터베이스예요.", "is the database.")}</span>
+          <span className="ln">{L("DB 서버,", "Skip the")}</span>
+          <span className="ln">{L("이제 안 띄워도 돼요.", "database server.")}</span>
         </motion.h1>
         <motion.p className="lede" {...enter(2)}>
           {L(
-            "테이블, SQL, 트랜잭션을 서버 없이 써요. 쓰는 것마다 저장소에 커밋으로 남아요.",
-            "Tables, SQL and transactions with no server to run. Every write lands in your repository as a commit.",
+            "GitDB는 앱 데이터를 GitHub 저장소에 저장하는 라이브러리예요. todos.upsert()를 부르면 저장소에 커밋이 하나 생겨요.",
+            "GitDB keeps your app's tables in a GitHub repo. Call todos.upsert() and a commit shows up there.",
           )}
         </motion.p>
         <motion.div className="hero-cta" {...enter(3)}>
@@ -115,8 +115,8 @@ function RepoLog() {
       </motion.div>
       <figcaption className="sr-only">
         {L(
-          "upsert 세 번과 deleteWhere 한 번이 SQL 변경 8개로 저장소에 남은 실제 기록이에요.",
-          "A real run: three upserts and one deleteWhere, stored as eight SQL changes in the repository.",
+          "upsert 세 번과 deleteWhere 한 번을 실제로 돌렸더니 저장소에 SQL 8줄이 남았어요.",
+          "A real run: three upserts and one deleteWhere left eight lines of SQL in the repo.",
         )}
       </figcaption>
     </figure>
@@ -126,30 +126,30 @@ function RepoLog() {
 function Flow() {
   const L = useL();
   const steps = [
-    ["read ref", L("브랜치 끝을 읽어요", "Read the branch tip")],
-    ["read base commit", L("그 커밋을 읽어요", "Read that commit")],
-    ["create tree", L("새 로그와 manifest로 트리를 만들어요", "Build a tree with the new logs and manifest")],
-    ["create commit", L("커밋을 만들어요", "Make a commit")],
-    ["update ref", L("force 없이 브랜치를 옮겨요", "Move the branch, no force")],
+    ["read ref", L("브랜치의 마지막 커밋을 찾아요", "Find the latest commit on the branch")],
+    ["read base commit", L("그 커밋을 읽어요", "Read it")],
+    ["create tree", L("바뀐 파일을 한데 묶어요", "Put the changed files together")],
+    ["create commit", L("커밋을 하나 만들어요", "Make one commit")],
+    ["update ref", L("브랜치를 앞으로 옮겨요. 덮어쓰지 않아요", "Move the branch forward, never force")],
   ];
   return (
     <section className="block" id="how" aria-labelledby="how-title">
       <motion.div className="head" {...rise}>
-        <p className="kicker">{L("동작 방식", "How it works")}</p>
-        <h2 id="how-title">{L("DB 서버 대신 커밋 하나.", "One commit instead of a DB server.")}</h2>
+        <p className="kicker">{L("저장되는 방식", "How it saves")}</p>
+        <h2 id="how-title">{L("저장할 때마다 커밋이 하나씩 쌓여요.", "Every save is a commit.")}</h2>
         <p className="sub">
           {L(
-            "SQL은 앱 안에서 돌아요. 바뀐 내용만 GitHub에 커밋하고, 다시 열 때는 그 기록을 차례로 다시 실행해요.",
-            "SQL runs inside your app. Only the changes are committed to GitHub, and opening the database replays them in order.",
+            "쿼리는 내 앱 안에서 돌아요. 바뀐 줄만 GitHub에 올리고, 다음에 열 때 그 기록을 처음부터 다시 실행해요.",
+            "Queries run inside your app. Only the changes go to GitHub, and the next time you open the database they play back in order.",
           )}
         </p>
       </motion.div>
 
       <div className="lanes">
         {[
-          [L("내 앱", "Your app"), L("확장 프로그램, 정적 웹, 에이전트", "Extension, static site, agent"), "todos.upsert(…)"],
-          ["GitDB", L("테이블·SQL·트랜잭션·인덱스", "Tables, SQL, transactions, indexes"), "INSERT INTO todos …"],
-          ["GitHub", L("저장소가 데이터베이스", "The repository is the database"), "gitdb/v1/log/…json"],
+          [L("내 앱", "Your app"), L("확장 프로그램이든 정적 웹이든 돼요", "An extension, a static site, an agent"), "todos.upsert(…)"],
+          ["GitDB", L("테이블과 SQL을 앱 안에서 돌려요", "Runs your tables and SQL in the app"), "INSERT INTO todos …"],
+          ["GitHub", L("저장소가 데이터를 들고 있어요", "The repo holds the data"), "gitdb/v1/log/…json"],
         ].map(([t, d, c], i) => (
           <motion.div className="lane" key={t} {...item(i)}>
             <span className="lane-n">0{i + 1}</span>
@@ -161,7 +161,7 @@ function Flow() {
       </div>
 
       <motion.div className="commit-steps" {...rise}>
-        <p className="steps-title">{L("쓰기 한 번에 일어나는 일", "What one write does")}</p>
+        <p className="steps-title">{L("한 번 저장할 때 일어나는 일", "What one save does")}</p>
         <ol>
           {steps.map(([api, text], i) => (
             <motion.li key={api} {...item(i)}>
@@ -172,8 +172,8 @@ function Flow() {
         </ol>
         <p className="steps-note">
           {L(
-            "그사이 브랜치가 움직였으면 최신 ref에서 다시 시도해요. 덮어쓰지 않아요.",
-            "If the branch moved in the meantime, it retries from the latest ref. Nothing is overwritten.",
+            "그사이 다른 곳에서 먼저 저장했으면, 최신 커밋에서 다시 시도해요.",
+            "If someone else saved first, it tries again from their commit.",
           )}
         </p>
       </motion.div>
@@ -194,24 +194,24 @@ function Start() {
     <section className="block start" id="start" aria-labelledby="start-title">
       <div className="start-grid">
         <motion.div className="head" {...rise}>
-          <p className="kicker">{L("시작하기", "Quick start")}</p>
-          <h2 id="start-title">{L("서버가 없는 앱에서 바로.", "Straight from an app with no server.")}</h2>
+          <p className="kicker">{L("시작하기", "Get started")}</p>
+          <h2 id="start-title">{L("서버 없는 앱에서도 그대로 돼요.", "Works in apps with no server.")}</h2>
           <p className="sub">
             {L(
-              "브라우저용 export는 fetch와 Web Crypto만 써요. 확장 프로그램 서비스 워커에서도 돌아가요.",
-              "The browser export uses only fetch and Web Crypto, so it runs in an extension service worker too.",
+              "브라우저용 코드는 fetch와 Web Crypto만 써요. 확장 프로그램 서비스 워커에서도 돌아가요.",
+              "The browser build only needs fetch and Web Crypto, so it runs in an extension's service worker too.",
             )}
           </p>
           <ul className="checks">
             <li>{L("테이블마다 zod로 행 모양을 정해요", "Each table checks its rows with zod")}</li>
-            <li>{L("insert, upsert, select, deleteWhere", "insert, upsert, select, deleteWhere")}</li>
-            <li>{L("같은 값 조회는 인덱스로 빨라요", "Equality lookups use indexes")}</li>
-            <li>{L("SQL을 직접 쓸 수도 있어요: 조인, 그룹, 집계", "Raw SQL too: joins, grouping, aggregates")}</li>
+            <li>{L("insert, upsert, select, deleteWhere로 읽고 써요", "Read and write with insert, upsert, select, deleteWhere")}</li>
+            <li>{L("done = false 같은 조회는 인덱스를 타요", "Lookups like done = false use an index")}</li>
+            <li>{L("조인이나 집계가 필요하면 SQL을 직접 써도 돼요", "Write SQL yourself when you need a join or a count")}</li>
           </ul>
           <p className="warn">
             {L(
-              "확장 프로그램에는 넓은 개인 토큰을 넣지 마세요. 사용자 범위 토큰이나 OAuth로 받아요.",
-              "Don't ship a broad personal token in an extension. Use a user-scoped token or OAuth.",
+              "확장 프로그램에 내 개인 토큰을 넣어 배포하면 안 돼요. 사용자가 OAuth로 자기 토큰을 주게 해요.",
+              "Never ship your own token inside an extension. Let each user sign in with OAuth.",
             )}
           </p>
         </motion.div>
@@ -245,12 +245,12 @@ function Files() {
   return (
     <section className="block" id="files" aria-labelledby="files-title">
       <motion.div className="head" {...rise}>
-        <p className="kicker">{L("저장소를 열어 보면", "Open the repository")}</p>
-        <h2 id="files-title">{L("읽을 수 있게, 또는 못 읽게.", "Readable, or not at all.")}</h2>
+        <p className="kicker">{L("저장소를 열어 보면", "Open the repo")}</p>
+        <h2 id="files-title">{L("바뀐 데이터도 코드처럼 diff로 봐요.", "Review data changes like code.")}</h2>
         <p className="sub">
           {L(
-            "평문으로 두면 데이터 변경도 코드처럼 diff로 검토해요. 암호화하면 GitHub에서도 내용이 안 보여요.",
-            "Keep it plaintext and review data changes as diffs, like code. Encrypt it and GitHub sees only ciphertext.",
+            "평문으로 두면 저장소에서 JSON 파일을 그대로 읽을 수 있어요. 남이 보면 안 되는 데이터는 암호화해요. 그러면 GitHub에도 알아볼 수 없는 글자만 남아요.",
+            "In plaintext, every change is a JSON file you can open in the repo. For anything private, turn on encryption and GitHub only sees noise.",
           )}
         </p>
       </motion.div>
@@ -294,8 +294,8 @@ function Files() {
           </pre>
           <p className="file-note">
             {L(
-              "두 번째 로그에도 INSERT 한 줄이 들어 있어요. 키는 gitdb keygen으로 만들고 저장소 밖에 둬요. 브라우저는 Web Crypto로 같은 형식을 읽어요.",
-              "The second log holds an INSERT too. Make the key with gitdb keygen and keep it out of the repo. Browsers read the same format with Web Crypto.",
+              "위 파일에도 INSERT 한 줄이 들어 있어요. 키는 gitdb keygen으로 만들고 저장소 밖에 둬요. 브라우저에서는 Web Crypto로 같은 파일을 읽어요.",
+              "That file holds one INSERT too. Make the key with gitdb keygen and keep it out of the repo. Browsers read the same files with Web Crypto.",
             )}
           </p>
         </motion.article>
@@ -307,21 +307,21 @@ function Files() {
 function Boundary() {
   const L = useL();
   const open = [
-    L("manifest를 읽어요", "Read the manifest"),
-    L("스냅샷이 manifest와 같은 순번일 때만 써요", "Use a snapshot only if its sequence matches"),
-    L("아니면 manifest에 적힌 로그만 차례로 다시 실행해요", "Otherwise replay the listed logs in order"),
-    L("남은 행으로 인덱스를 다시 만들어요", "Rebuild indexes from the rows"),
+    L("manifest.json을 읽어요", "Read manifest.json"),
+    L("스냅샷은 순번이 맞을 때만 써요", "Use a snapshot only if its number matches"),
+    L("아니면 적힌 로그만 차례로 다시 실행해요", "Otherwise play back the listed logs in order"),
+    L("다 읽은 행으로 인덱스를 다시 만들어요", "Rebuild the indexes from the rows"),
   ];
   return (
     <section className="block boundary" aria-labelledby="boundary-title">
       <div className="split">
         <motion.div className="head" {...rise}>
-          <p className="kicker">{L("안전하게 다시 열기", "Safe to reopen")}</p>
-          <h2 id="boundary-title">{L("manifest에 없으면 없는 거예요.", "Not in the manifest, not in the database.")}</h2>
+          <p className="kicker">{L("다시 열 때", "When you reopen")}</p>
+          <h2 id="boundary-title">{L("저장하다 끊겨도 데이터가 안 꼬여요.", "A cut-off save won't mess up your data.")}</h2>
           <p className="sub">
             {L(
-              "쓰다가 끊겨서 로그 파일만 남아도 데이터가 되지 않아요. 변경은 manifest가 그 파일을 가리킬 때 확정돼요.",
-              "If a write dies halfway and leaves a stray log file, it never becomes data. A change counts only once the manifest points to it.",
+              "변경은 manifest.json에 이름이 올라가야 확정돼요. 중간에 끊겨서 남은 파일은 열 때 그냥 건너뛰어요.",
+              "A change counts only once manifest.json lists it. Files left behind by a cut-off save are skipped when you open the database.",
             )}
           </p>
           <ol className="open-steps">
@@ -333,7 +333,7 @@ function Boundary() {
             ))}
           </ol>
         </motion.div>
-        <motion.div className="segments" {...rise} aria-label={L("manifest와 로그 파일", "Manifest and log files")}>
+        <motion.div className="segments" {...rise} aria-label={L("manifest.json과 로그 파일", "manifest.json and log files")}>
           <div className="seg-manifest">
             <span className="mono">manifest.json</span>
             <span className="seq">sequence 3</span>
@@ -342,15 +342,15 @@ function Boundary() {
             {[1, 2, 3].map((n) => (
               <li key={n} className="seg on">
                                 <span className="mono">{seg(n)}.json</span>
-                <span className="state">{L("다시 실행", "Replayed")}</span>
+                <span className="state">{L("읽어요", "Read")}</span>
               </li>
             ))}
             <li className="seg off">
                             <span className="mono">{seg(4)}.json</span>
-              <span className="state">{L("무시", "Ignored")}</span>
+              <span className="state">{L("건너뛰어요", "Skipped")}</span>
             </li>
           </ul>
-          <p className="seg-note">{L("4번은 실패한 쓰기가 남긴 파일이라 manifest에 없어요.", "Segment 4 was left by a failed write, so the manifest never lists it.")}</p>
+          <p className="seg-note">{L("4번은 끊긴 저장이 남긴 파일이라 manifest.json에 없어요.", "File 4 was left by a cut-off save, so manifest.json never lists it.")}</p>
         </motion.div>
       </div>
     </section>
@@ -369,12 +369,12 @@ function Speed() {
   return (
     <section className="block" id="speed" aria-labelledby="speed-title">
       <motion.div className="head" {...rise}>
-        <p className="kicker">{L("벤치마크", "Benchmarks")}</p>
-        <h2 id="speed-title">{L("열린 뒤엔 빠르고, 쓰기는 커밋만큼 걸려요.", "Fast once open. Writes take as long as a commit.")}</h2>
+        <p className="kicker">{L("속도", "Speed")}</p>
+        <h2 id="speed-title">{L("열어 둔 뒤엔 바로 읽고, 저장은 몇 초 걸려요.", "Once open, reads are instant. Saves take seconds.")}</h2>
         <p className="sub">
           {L(
-            "읽기는 앱 안에서 끝나서 몇 ms면 돼요. GitHub에 쓰고 다시 읽을 땐 API 왕복과 커밋 시간이 그대로 들어가요.",
-            "Reads run inside your app in a few milliseconds. Writing to and reading back from GitHub includes the API round trip and commit time.",
+            "열어 둔 데이터는 앱 안에서 읽어서 몇 ms면 돼요. GitHub에 저장하거나 GitHub에서 새로 읽을 땐 API 왕복과 커밋 시간이 그대로 들어가요.",
+            "Data you already opened is read inside your app in milliseconds. Saving to GitHub, or reading fresh from it, costs an API round trip and a commit.",
           )}
         </p>
       </motion.div>
@@ -423,7 +423,7 @@ function Speed() {
         </div>
         <p className="bench-foot">
           {L(
-            `${bench.date} 측정 · ${bench.machine} · 로그 눈금 · 자세한 표는 `,
+            `${bench.date}에 쟀어요 · ${bench.machine} · 로그 눈금 · 전체 표는 `,
             `Measured ${bench.date} · ${bench.machine} · log scale · full tables in `,
           )}
           <a href={`${DOCS}/BENCHMARKS.md`}>docs/BENCHMARKS.md</a>
@@ -436,22 +436,22 @@ function Speed() {
 function Fit() {
   const L = useL();
   const good = [
-    L("앱이나 프로젝트마다 DB 저장소 하나", "One database repo per app or project"),
-    L("확장 프로그램, 정적 웹, 데모, 에이전트, 작은 도구", "Extensions, static apps, demos, agents, small tools"),
-    L("가끔 쓰는 설정, 할 일, 기록 같은 데이터", "Low-frequency data: settings, todos, records"),
-    L("변경 이력이 Git 기록으로 남아야 할 때", "When history should simply be Git history"),
+    L("앱마다 DB 저장소를 하나씩 두고 싶을 때", "You want one database repo per app"),
+    L("확장 프로그램이나 정적 웹처럼 서버가 없는 앱", "An extension, a static site, an agent, a small tool"),
+    L("설정, 할 일, 기록처럼 가끔 바뀌는 데이터", "Data that changes now and then: settings, todos, notes"),
+    L("바뀐 이력을 Git 기록으로 남기고 싶을 때", "You want the history to just be Git history"),
   ];
   const bad = [
-    L("초당 많이 쓰는 서비스 (hot OLTP)", "High-throughput OLTP"),
-    L("여러 곳에서 동시에 빠르게 쓰는 일", "Low-latency, many writers at once"),
-    L("큰 분석 쿼리", "Large analytics"),
-    L("비밀 관리, 토큰에 닿으면 안 되는 데이터", "Secrets, or data a client token must never reach"),
+    L("1초에도 여러 번 저장하는 서비스", "A service that saves many times a second"),
+    L("여러 곳에서 동시에 빠르게 저장해야 할 때", "Many writers who all need to be fast"),
+    L("큰 데이터를 훑는 분석 쿼리", "Big analytics queries"),
+    L("비밀 키처럼 사용자 토큰에 닿으면 안 되는 데이터", "Secrets, or anything a user's token must never reach"),
   ];
   return (
     <section className="block" aria-labelledby="fit-title">
       <motion.div className="head" {...rise}>
-        <p className="kicker">{L("어디에 쓰나요", "Where it fits")}</p>
-        <h2 id="fit-title">{L("작은 앱의 데이터를 위해 만들었어요.", "Made for small apps' data.")}</h2>
+        <p className="kicker">{L("잘 맞는 곳", "Where it fits")}</p>
+        <h2 id="fit-title">{L("작은 앱이라면 저장소 하나로 충분해요.", "For a small app, one repo is enough.")}</h2>
       </motion.div>
       <div className="fit">
         <motion.div className="fit-col" {...item(0)}>
@@ -468,7 +468,7 @@ function Fit() {
         <motion.div className="fit-col" {...item(1)}>
           <h3>
             <span className="fit-dot no" aria-hidden="true" />
-            {L("다른 DB를 쓰세요", "Use another database")}
+            {L("이럴 땐 다른 DB가 나아요", "Pick another database for")}
           </h3>
           <ul>
             {bad.map((g) => (
@@ -486,7 +486,7 @@ function End() {
   return (
     <section className="block end" aria-labelledby="end-title">
       <motion.div className="end-in" {...rise}>
-        <h2 id="end-title">{L("저장소 하나 만들고 시작해요.", "Make a repo. That's the setup.")}</h2>
+        <h2 id="end-title">{L("저장소 하나 만들면 준비 끝이에요.", "Make a repo. That's the setup.")}</h2>
         <Install big />
         <div className="cta-row">
           <a className="btn btn-ink" href={GITHUB}>

@@ -52,7 +52,7 @@ for (const scheme of ["light", "dark"]) {
     await still(
       1200,
       630,
-      `<body style="background:radial-gradient(80% 110% at 100% 0%, #f9d6c6 0%, transparent 58%),linear-gradient(150deg,#f7f4ee,#f1ebe2);position:relative;overflow:hidden">
+      `<body style="background:${JSON.parse(readFileSync(join(web, "project.json"), "utf8")).card.stage.light};position:relative;overflow:hidden">
         <img src="${img}" style="position:absolute;left:620px;top:96px;width:900px;border-radius:18px;box-shadow:0 30px 80px rgb(40 20 10 / .2)">
         <div style="position:absolute;left:72px;top:72px;bottom:72px;width:520px;display:flex;flex-direction:column;justify-content:space-between">
           <div style="display:flex;align-items:center;gap:16px">
@@ -60,7 +60,7 @@ for (const scheme of ["light", "dark"]) {
             <b style="font-size:40px;letter-spacing:-0.02em;color:#131312">GitDB</b>
           </div>
           <div>
-            <p style="font-size:60px;font-weight:700;letter-spacing:-0.04em;line-height:1.14;color:#131312">GitHub 저장소가<br>곧 데이터베이스예요.</p>
+            <p style="font-size:60px;font-weight:700;letter-spacing:-0.04em;line-height:1.14;color:#131312">DB 서버,<br>이제 안 띄워도 돼요.</p>
             <p style="margin-top:24px;font:500 24px ${mono};color:#5f5e58">npm install @3xhaust/gitdb</p>
           </div>
         </div>

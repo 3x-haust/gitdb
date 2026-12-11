@@ -3,28 +3,55 @@
   "name": "GitDB",
   "mount": "/gitdb",
   "order": 70,
-  "color": { "light": "#f6f5f1", "dark": "#0d0d0c" },
-  "icon": { "svg": "icon.svg", "png32": "icon-32.png", "touch": "icon-180.png" },
+  "color": {
+    "light": "#f6f5f1",
+    "dark": "#0d0d0c"
+  },
+  "icon": {
+    "svg": "icon.svg",
+    "png32": "icon-32.png",
+    "touch": "icon-180.png"
+  },
   "card": {
-    "line": ["GitHub 저장소를 데이터베이스로 써요.", "Use a GitHub repository as your database."],
-    "rest": ["서버 없이 테이블과 SQL을 쓰고, 쓰는 것마다 커밋으로 남아요.", "Tables and SQL with no server. Every write is a commit."],
-    "status": ["npm 0.1", "npm 0.1"],
-    "shot": { "light": "card-light.webp", "dark": "card-dark.webp", "width": 1080, "height": 700 },
+    "line": [
+      "DB 서버, 이제 안 띄워도 돼요.",
+      "Skip the database server."
+    ],
+    "rest": [
+      "GitDB는 앱 데이터를 GitHub 저장소에 저장해요. 저장할 때마다 커밋이 하나 생겨요.",
+      "GitDB keeps your app's tables in a GitHub repo. Every save is a commit."
+    ],
+    "status": [
+      "npm 0.1",
+      "npm 0.1"
+    ],
+    "shot": {
+      "light": "card-light.webp",
+      "dark": "card-dark.webp",
+      "width": 1080,
+      "height": 700
+    },
     "stage": {
-      "light": "radial-gradient(80% 110% at 100% 0%, #f9d6c6 0%, transparent 58%), radial-gradient(70% 90% at 0% 100%, #ece6da 0%, transparent 60%), linear-gradient(150deg, #f7f4ee, #f1ebe2)",
-      "dark": "radial-gradient(80% 110% at 100% 0%, rgb(255 122 77 / 0.2) 0%, transparent 58%), radial-gradient(70% 90% at 0% 100%, rgb(255 255 255 / 0.04) 0%, transparent 60%), linear-gradient(150deg, #171615, #1c1916)"
+      "light": "radial-gradient(90% 120% at 100% 0%, #dbe6d6 0%, transparent 55%), radial-gradient(80% 100% at 0% 100%, #f5d6cb 0%, transparent 60%), linear-gradient(140deg, #f8e8e1, #f0ece6 55%, #e9efe6)",
+      "dark": "radial-gradient(90% 120% at 100% 0%, rgb(150 190 140 / 0.26) 0%, transparent 55%), radial-gradient(80% 100% at 0% 100%, rgb(232 120 92 / 0.24) 0%, transparent 60%), linear-gradient(140deg, #261814, #1c1b18 55%, #171f1a)"
     }
   },
   "pages": [
     {
       "path": "",
-      "title": ["GitDB: GitHub 저장소를 데이터베이스로", "GitDB: your GitHub repository as a database"],
+      "title": [
+        "GitDB: DB 서버 없이 GitHub 저장소에 저장해요",
+        "GitDB: keep your app's data in a GitHub repo"
+      ],
       "description": [
-        "서버 없이 테이블, SQL, 트랜잭션을 쓰는 데이터베이스예요. 데이터는 GitHub 저장소에 커밋으로 남고, 평문이나 암호화로 저장해요.",
-        "A serverless, RDB-like database. Tables, SQL and transactions with no server; data is committed to a GitHub repository, in plaintext or encrypted."
+        "DB 서버를 띄우지 않아도 돼요. GitDB는 앱 데이터를 GitHub 저장소에 커밋으로 저장해요. 평문으로 두면 diff로 보고, 암호화하면 GitHub도 못 읽어요.",
+        "Skip the database server. GitDB keeps your app's tables in a GitHub repo, one commit per save. Keep it plaintext and review changes as diffs, or encrypt it so GitHub can't read it."
       ],
       "image": "og/home.png",
-      "imageAlt": ["GitDB가 저장소에 남긴 변경 기록", "The change log GitDB writes to a repository"],
+      "imageAlt": [
+        "GitDB가 저장소에 남긴 SQL 기록",
+        "The SQL that GitDB saved to a repo"
+      ],
       "schema": {
         "@type": "SoftwareSourceCode",
         "name": "GitDB",

@@ -36,10 +36,10 @@ export function GitdbLayout({ children }: { children: ReactNode }) {
           </Link>
           <nav className="nav" aria-label={L("사이트", "Site")}>
             <a className="nav-x" href="#how">
-              {L("동작 방식", "How it works")}
+              {L("저장되는 방식", "How it saves")}
             </a>
             <a className="nav-x" href="#speed">
-              {L("벤치마크", "Benchmarks")}
+              {L("속도", "Speed")}
             </a>
             <a className="nav-x" href={DOCS}>
               {L("문서", "Docs")}
@@ -62,7 +62,7 @@ export function GitdbLayout({ children }: { children: ReactNode }) {
             <Wordmark />
           </Link>
         }
-        line={L("GitHub 저장소를 데이터베이스로 쓰는 서버리스 RDB예요.", "A serverless, RDB-like database stored in a GitHub repository.")}
+        line={L("앱 데이터를 GitHub 저장소에 커밋으로 저장해요.", "Keeps your app's data in a GitHub repo, one commit per save.")}
         nav={
           <>
             <a href={GITHUB}>{L("소스 코드", "Source code")}</a>
@@ -142,7 +142,6 @@ const Root = styled.div`
   main { overflow: hidden; }
 
   .hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: center; max-width: 1200px; margin: 0 auto; padding: 88px 32px 24px; }
-  .hero::before { content: ""; position: absolute; inset: -40px -50vw 0; z-index: -1; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 32px 32px; mask-image: radial-gradient(70% 80% at 60% 40%, #000 30%, transparent 75%); -webkit-mask-image: radial-gradient(70% 80% at 60% 40%, #000 30%, transparent 75%); }
   .tag { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font: 13px var(--mono); color: var(--ink-2); }
   .tag .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   .hero h1 { margin-top: 24px; font-family: var(--display); font-size: clamp(42px, 5.6vw, 76px); line-height: 1.02; letter-spacing: -0.045em; font-weight: 700; }
@@ -284,8 +283,6 @@ const Root = styled.div`
 
   .end { padding-bottom: 40px; }
   .end-in { padding: clamp(56px, 8vw, 96px) 32px; border-radius: 28px; background: var(--panel); text-align: center; position: relative; overflow: hidden; }
-  .end-in::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 32px 32px; mask-image: radial-gradient(60% 80% at 50% 50%, #000, transparent 80%); -webkit-mask-image: radial-gradient(60% 80% at 50% 50%, #000, transparent 80%); pointer-events: none; }
-  .end-in > * { position: relative; }
   .end h2 { margin-bottom: 32px; }
   .end .cta-row { justify-content: center; margin-top: 18px; }
   .end-note { margin-top: 22px; font-size: 14px; color: var(--ink-3); }
