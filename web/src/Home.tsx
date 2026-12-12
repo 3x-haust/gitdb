@@ -1,469 +1,384 @@
 import { motion } from "motion/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState } from "react";
+import styled from "styled-components";
 
-import { ease, motionPresets } from "@axolotl/kit";
+import { ease, motionPresets, radius } from "@axolotl/kit";
 
-import { bench, calls, DOCS, encBlob, encManifest, GITHUB, INSTALL, log, logJson, manifestJson, NPM, quickCli, quickCliEn, quickEnc, quickPlain, seg, type Mode } from "./data";
+import { bench, DOCS, GITHUB, INSTALL, openCall, quickStart } from "./data";
 import { GitdbLayout } from "./Layout";
-import { CopyButton, useL } from "./parts";
+import { Code, CopyButton, useL } from "./parts";
+import { proof } from "./proof";
 
-const { rise, item } = motionPresets;
-
-const ORDER = ["top", "files", "how", "start", "speed", "fit", "reopen", "root"];
-
-function useHead() {
-  const [on, setOn] = useState("top");
-  useEffect(() => {
-    const seen = new Map<string, number>();
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : Infinity);
-        const visible = ORDER.filter((id) => (seen.get(id) ?? Infinity) !== Infinity);
-        if (visible.length) setOn(visible[0]!);
-      },
-      { rootMargin: "-80px 0px -55% 0px" },
-    );
-    for (const id of ORDER) {
-      const el = document.getElementById(id);
-      if (el) io.observe(el);
-    }
-    return () => io.disconnect();
-  }, []);
-  return on;
-}
+const { rise } = motionPresets;
 
 export function GitdbHome() {
-  const on = useHead();
   return (
     <GitdbLayout>
-      <Hero on={on} />
-      <Files on={on} />
-      <Flow on={on} />
-      <Start on={on} />
-      <Speed on={on} />
-      <Fit on={on} />
-      <Reopen on={on} />
-      <Root on={on} />
+      <Page>
+        <Hero />
+        <Start />
+        <Fit />
+      </Page>
     </GitdbLayout>
   );
 }
 
-type Line = [kind: "add" | "del" | "hunk" | "ctx", text: string];
-
-function Diff({ file, sub, lines, wrap }: { file: string; sub?: string; lines: Line[]; wrap?: boolean }) {
-  const sign = { add: "+", del: "-", hunk: "", ctx: " " };
+function Hero() {
+  const L = useL();
   return (
-    <div className="diff">
-      <p className="d-file">diff --git a/{file} b/{file}</p>
-      {sub && <p className="d-sub">{sub}</p>}
-      <pre className={wrap ? "d-lines wrap" : "d-lines"}>
-        {lines.map(([k, t], i) => (
-          <span key={i} className={`l-${k}`}>
-            {sign[k]}
-            {t}
-          </span>
-        ))}
-      </pre>
-    </div>
-  );
-}
-
-const added = (src: string): Line[] => src.split("\n").map((t) => ["add", t]);
-
-function Commit({
-  id,
-  hash,
-  date,
-  on,
-  root,
-  title,
-  big,
-  children,
-}: {
-  id: string;
-  hash: string;
-  date: string;
-  on: string;
-  root?: boolean;
-  title: ReactNode;
-  big?: boolean;
-  children: ReactNode;
-}) {
-  const active = on === id;
-  const cls = ["commit", active ? "on" : "", root ? "root" : ""].filter(Boolean).join(" ");
-  const Heading = big ? "h1" : "h2";
-  return (
-    <section className={cls} id={id} aria-labelledby={`${id}-msg`}>
-      <div className="graph" aria-hidden="true">
-        <span className="node" />
-      </div>
-      <div className="c-body">
-        <p className="c-meta">
-          <span>
-            <span className="dim">commit </span>
-            <span className="c-hash">{hash}</span>
-          </span>
-          {active && (
-            <motion.span className="c-head" layoutId="gitdb-head" transition={{ duration: 0.45, ease }}>
-              (<b>HEAD</b> -&gt; main)
-            </motion.span>
+    <section className="hero" id="top" aria-labelledby="hero-title">
+      <div className="hero-text">
+        <h1 id="hero-title" className="h1">
+          {L(
+            <>
+              <span className="ln">저장하면</span> <span className="ln">커밋이 하나</span> <span className="ln">
+                생깁니다
+                <span className="h1-dot" aria-hidden="true" />
+              </span>
+            </>,
+            <>
+              <span className="ln">Every save</span> <span className="ln">
+                is a commit
+                <span className="h1-dot" aria-hidden="true" />
+              </span>
+            </>,
+          )}
+        </h1>
+        <p className="lede">
+          {L(
+            "GitDB는 앱 데이터를 GitHub 저장소에 넣어 두는 라이브러리예요. 테이블을 만들고 SQL로 찾아요. 따로 띄울 DB 서버는 없어요.",
+            "GitDB keeps your app's data in a GitHub repo. You make tables and query them with SQL. There's no database server to run.",
           )}
         </p>
-        <p className="c-who">
-          Author: Axolotl &lt;me@3xhaust.dev&gt;
-          <br />
-          Date:&nbsp;&nbsp; {date}
-        </p>
-        <motion.div {...(big ? {} : rise)}>
-          <Heading id={`${id}-msg`} className={big ? "c-msg big" : "c-msg"}>
-            {title}
-          </Heading>
-          {children}
-        </motion.div>
+        <div className="install">
+          <code>
+            <span className="dollar" aria-hidden="true">
+              $
+            </span>
+            {INSTALL}
+          </code>
+          <CopyButton text={INSTALL} />
+        </div>
+        <div className="actions">
+          <a className="btn" href={GITHUB}>
+            {L("GitHub에서 보기", "View on GitHub")}
+          </a>
+          <a className="quiet" href={`${DOCS}/API.md`}>
+            {L("API 문서", "API docs")}
+          </a>
+        </div>
       </div>
+      <Proof />
     </section>
   );
 }
 
-function Install() {
+const short = (path: string) => path.replace(/0{10,}(\d+)/, (_, n: string) => `…${n.padStart(2, "0")}`);
+
+function Proof() {
+  const L = useL();
+  const [step, setStep] = useState(0);
+  const [mode, setMode] = useState<"plain" | "enc">("plain");
+  const [touched, setTouched] = useState(false);
+  const commits = proof[mode];
+  const log = commits.slice(0, step + 1).reverse();
+  const pick = (i: number) => {
+    setTouched(true);
+    setStep(i);
+  };
   return (
-    <div className="install">
-      <code>
-        <span className="dollar">$</span>
-        {INSTALL}
-      </code>
-      <CopyButton text={INSTALL} />
+    <div className="proof" aria-label={L("저장할 때마다 생기는 커밋", "The commit each save makes")}>
+      <div className="p-code">
+        <p className="p-file">app.ts</p>
+        <p className="p-line ctx">
+          <span className="gut" aria-hidden="true" />
+          <code>{openCall}</code>
+        </p>
+        <ol>
+          {commits.map((c, i) => (
+            <li key={c.call}>
+              <button
+                type="button"
+                className={i === step ? "p-line on" : i > step ? "p-line later" : "p-line"}
+                aria-pressed={i === step}
+                onClick={() => pick(i)}
+              >
+                <span className="gut" aria-hidden="true">
+                  {i === step ? "›" : ""}
+                </span>
+                <code>await {c.call}</code>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="p-log" aria-live="polite">
+        <div className="p-head">
+          <p className="p-where">
+            you/my-app-db · main · <b>{L(`커밋 ${log.length}개`, log.length === 1 ? "1 commit" : `${log.length} commits`)}</b>
+          </p>
+          <div className="seg" role="group" aria-label={L("저장 방식", "Storage")}>
+            <button type="button" className={mode === "plain" ? "on" : ""} aria-pressed={mode === "plain"} onClick={() => setMode("plain")}>
+              {L("평문", "Plaintext")}
+            </button>
+            <button type="button" className={mode === "enc" ? "on" : ""} aria-pressed={mode === "enc"} onClick={() => setMode("enc")}>
+              {L("암호화", "Encrypted")}
+            </button>
+          </div>
+        </div>
+        <ol className={log.length > 1 || step < commits.length - 1 ? "graph" : "graph one"}>
+          {step < commits.length - 1 && (
+            <li className="c next">
+              <p className="c-msg">
+                <span className="node" aria-hidden="true" />
+                <span>{L("다음 줄을 누르면 여기 하나 더 생겨요.", "Click the next line to add one here.")}</span>
+              </p>
+            </li>
+          )}
+          {log.map((c, i) => (
+            <motion.li
+              key={c.message}
+              className={i === 0 ? "c now" : "c"}
+              initial={touched && i === 0 ? { opacity: 0, y: -8 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease }}
+            >
+              <p className="c-msg">
+                <span className="node" aria-hidden="true" />
+                <code>{c.message}</code>
+              </p>
+              {i === 0 && (
+                <ul className="p-files">
+                  {c.files.map((f) => (
+                    <li key={f.path}>
+                      <p className="f-path">
+                        <span className={f.status === "A" ? "st add" : "st"}>{f.status}</span>
+                        <code>{short(f.path)}</code>
+                      </p>
+                      <p className={mode === "enc" ? "f-body enc" : f.path.endsWith("manifest.json") ? "f-body dim" : "f-body"}>
+                        <code>{f.body}</code>
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </motion.li>
+          ))}
+        </ol>
+      </div>
+      <div className="p-foot">
+        <p className="p-note">
+          {L(
+            "GitDB 0.1이 실제로 만든 커밋이에요. GitHub로 보내는 대신 메모리에 받아서 옮겼어요.",
+            "Real commits from GitDB 0.1, caught in memory instead of sent to GitHub.",
+          )}
+        </p>
+      </div>
     </div>
   );
 }
 
-function Hero({ on }: { on: string }) {
+function Start() {
   const L = useL();
-  const lines: Line[] = [];
-  log.forEach((row, i) => {
-    if (i === 0 || log[i - 1]!.call !== row.call) lines.push(["hunk", `@@ ${calls[row.call]} @@`]);
-    lines.push(["add", ` ${seg(row.seq).slice(-3)}  ${row.sql}`]);
-  });
   return (
-    <Commit
-      id="top"
-      hash="cb1551d"
-      date="Fri Dec 11 2026"
-      on={on}
-      big
-      title={
-        <>
-          <span className="ln">{L("DB 서버,", "Skip the")}</span>
-          <span className="ln">{L("이제 안 띄워도 돼요.", "database server.")}</span>
-        </>
-      }
-    >
-      <p className="lede">
-        {L("GitDB는 앱 데이터를 GitHub 저장소에 저장하는 라이브러리예요. ", "GitDB keeps your app's tables in a GitHub repo. ")}
-        {L("", "Call ")}
-        <code>todos.upsert()</code>
-        {L("를 부르면 저장소에 커밋이 하나 생겨요.", " and a commit shows up there.")}
-      </p>
-      <Install />
-      <div className="links">
-        <a href={GITHUB}>GitHub</a>
-        <a href={`${DOCS}/API.md`}>{L("API 문서", "API docs")}</a>
-        <a href={NPM}>npm</a>
-      </div>
-      <motion.div className="hero-log" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, delay: 0.3, ease }}>
-        <Diff
-          file="gitdb/v1/log"
-          sub={L(
-            "# upsert 세 번과 deleteWhere 한 번을 실제로 돌렸더니 남은 SQL 8줄",
-            "# a real run: three upserts and one deleteWhere left eight lines of SQL",
+    <section className="row" id="start" aria-labelledby="start-title">
+      <motion.div className="row-text" {...rise}>
+        <h2 id="start-title" className="h2">
+          {L("테이블을 적고, 저장소를 알려 주면 돼요.", "Write down a table, point it at a repo.")}
+        </h2>
+        <p className="body">
+          {L(
+            "zod로 행 모양을 적고, 저장소 이름과 토큰을 넣어요. 서버가 없는 확장 프로그램이나 정적 웹에서도 이 코드 그대로 돌아가요.",
+            "Describe a row with zod, then give it a repo name and a token. The same code runs in an extension or a static site with no server.",
           )}
-          lines={lines}
-        />
+        </p>
+        <p className="body">
+          {L(
+            "남이 보면 안 되는 데이터는 키를 하나 더 넣어 암호화해요. 위에서 「암호화」를 눌러 보면 저장소에 남는 글자가 보여요.",
+            "For private data, add a key and turn on encryption. Switch the panel above to Encrypted to see what the repo holds then.",
+          )}
+        </p>
+        <p className="aside">
+          {L(
+            "브라우저용 코드는 fetch와 Web Crypto만 써요. 확장 프로그램에 내 토큰을 넣어 배포하진 마세요. 사용자마다 OAuth로 자기 토큰을 받아요.",
+            "The browser build only needs fetch and Web Crypto. Don't ship your own token inside an extension. Have each user sign in with OAuth.",
+          )}
+        </p>
       </motion.div>
-    </Commit>
-  );
-}
-
-function Files({ on }: { on: string }) {
-  const L = useL();
-  return (
-    <Commit id="files" hash="c011702" date="Fri Dec 11 2026" on={on} title={L("바뀐 데이터도 코드처럼 diff로 봐요.", "Review data changes like code.")}>
-      <div className="c-text">
-        <p>{L("평문으로 두면 저장소에서 JSON 파일을 그대로 읽을 수 있어요.", "In plaintext, every change is a JSON file you can open in the repo.")}</p>
-        <p>
-          {L(
-            "남이 보면 안 되는 데이터는 암호화해요. 그러면 GitHub에도 알아볼 수 없는 글자만 남아요.",
-            "For anything private, turn on encryption and GitHub only sees noise.",
-          )}
-        </p>
-      </div>
-      <div className="split">
-        <div>
-          <Diff file="gitdb/v1/manifest.json" sub="new file mode 100644" lines={added(manifestJson)} />
-          <Diff file="gitdb/v1/log/00000000000000000003.json" sub="new file mode 100644" lines={added(logJson)} wrap />
+      <motion.div className="snippet" {...rise}>
+        <div className="snip-top">
+          <span>src/db.ts</span>
+          <CopyButton text={quickStart} />
         </div>
-        <div>
-          <Diff file="gitdb/v1/manifest.enc" sub={L("# 암호화 · AES-GCM", "# encrypted · AES-GCM")} lines={[["add", encManifest]]} wrap />
-          <Diff file="gitdb/v1/log/00000000000000000002.enc" sub="new file mode 100644" lines={[["add", encBlob]]} wrap />
-          <p className="note">
-            {L(
-              "위 파일에도 INSERT 한 줄이 들어 있어요. 키는 gitdb keygen으로 만들고 저장소 밖에 둬요.",
-              "That file holds one INSERT too. Make the key with gitdb keygen and keep it out of the repo.",
-            )}
-          </p>
-        </div>
-      </div>
-    </Commit>
-  );
-}
-
-function Flow({ on }: { on: string }) {
-  const L = useL();
-  const steps = [
-    ["read ref", L("브랜치의 마지막 커밋을 찾아요", "Find the latest commit on the branch")],
-    ["read base commit", L("그 커밋을 읽어요", "Read it")],
-    ["create tree", L("바뀐 파일을 한데 묶어요", "Put the changed files together")],
-    ["create commit", L("커밋을 하나 만들어요", "Make one commit")],
-    ["update ref", L("브랜치를 앞으로 옮겨요. 덮어쓰지 않아요", "Move the branch forward, never force")],
-  ];
-  return (
-    <Commit id="how" hash="2c09e93" date="Mon Jun 15 2026" on={on} title={L("저장할 때마다 커밋이 하나씩 쌓여요.", "Every save is a commit.")}>
-      <div className="c-text">
-        <p>{L("쿼리는 내 앱 안에서 돌아요.", "Queries run inside your app.")}</p>
-        <p>
-          {L(
-            "바뀐 줄만 GitHub에 올리고, 다음에 열 때 그 기록을 처음부터 다시 실행해요.",
-            "Only the changes go to GitHub, and the next time you open the database they play back in order.",
-          )}
-        </p>
-      </div>
-      <p className="flow">
-        <b>{L("내 앱", "your app")}</b>
-        <span className="soft">todos.upsert(…)</span>
-        <span className="arrow">──▶</span>
-        <b>GitDB</b>
-        <span className="soft">INSERT INTO todos …</span>
-        <span className="arrow">──▶</span>
-        <b>GitHub</b>
-        <span className="soft">gitdb/v1/log/…json</span>
-      </p>
-      <ol className="steps" aria-label={L("한 번 저장할 때 일어나는 일", "What one save does")}>
-        {steps.map(([api, text], i) => (
-          <motion.li key={api} {...item(i)}>
-            <span className="n">{i + 1}.</span>
-            <code>{api}</code>
-            <span>{text}</span>
-          </motion.li>
-        ))}
-      </ol>
-      <p className="note">{L("그사이 다른 곳에서 먼저 저장했으면, 최신 커밋에서 다시 시도해요.", "If someone else saved first, it tries again from their commit.")}</p>
-    </Commit>
-  );
-}
-
-function Start({ on }: { on: string }) {
-  const L = useL();
-  const tabs = [
-    { id: "plain", label: L("평문", "plaintext"), file: "src/db.ts", src: quickPlain },
-    { id: "enc", label: L("암호화", "encrypted"), file: "src/db.ts", src: quickEnc },
-    { id: "cli", label: "node · cli", file: "setup.sh", src: L(quickCli, quickCliEn) },
-  ];
-  const [tab, setTab] = useState("plain");
-  const cur = tabs.find((t) => t.id === tab) ?? tabs[0]!;
-  return (
-    <Commit id="start" hash="9d8c76c" date="Mon Jun 15 2026" on={on} title={L("서버 없는 앱에서도 그대로 돼요.", "Works in apps with no server.")}>
-      <div className="c-text">
-        <p>
-          {L(
-            "브라우저용 코드는 fetch와 Web Crypto만 써요. 확장 프로그램 서비스 워커에서도 돌아가요.",
-            "The browser build only needs fetch and Web Crypto, so it runs in an extension's service worker too.",
-          )}
-        </p>
-      </div>
-      <ul className="list">
-        <li>{L("테이블마다 zod로 행 모양을 정해요", "Each table checks its rows with zod")}</li>
-        <li>{L("insert, upsert, select, deleteWhere로 읽고 써요", "Read and write with insert, upsert, select, deleteWhere")}</li>
-        <li>{L("done = false 같은 조회는 인덱스를 타요", "Lookups like done = false use an index")}</li>
-        <li>{L("조인이나 집계가 필요하면 SQL을 직접 써도 돼요", "Write SQL yourself when you need a join or a count")}</li>
-      </ul>
-      <div className="tabs" role="tablist" aria-label={L("예제", "Examples")}>
-        {tabs.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} className={t.id === tab ? "tab on" : "tab"} onClick={() => setTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-        <CopyButton text={cur.src} />
-      </div>
-      <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
-        <Diff file={cur.file} sub="new file mode 100644" lines={added(cur.src)} />
+        <Code src={quickStart} />
       </motion.div>
-      <p className="note">
-        {L(
-          "확장 프로그램에 내 개인 토큰을 넣어 배포하면 안 돼요. 사용자가 OAuth로 자기 토큰을 주게 해요.",
-          "Never ship your own token inside an extension. Let each user sign in with OAuth.",
-        )}
-      </p>
-    </Commit>
+    </section>
   );
 }
 
-const fmt = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : ms >= 10 ? `${Math.round(ms)}ms` : `${ms.toFixed(2)}ms`);
-
-function Speed({ on }: { on: string }) {
+function Fit() {
   const L = useL();
-  const [where, setWhere] = useState<"plain" | "enc">("plain");
-  const pair: [Mode, Mode] = where === "plain" ? ["local", "gh"] : ["localEnc", "ghEnc"];
-  const max = Math.log10(20000);
-  const min = Math.log10(0.3);
-  const w = (ms: number) => `${Math.max(2, ((Math.log10(ms) - min) / (max - min)) * 84)}%`;
   return (
-    <Commit id="speed" hash="0f091a0" date="Mon Jun 15 2026" on={on} title={L("열어 둔 뒤엔 바로 읽고, 저장은 몇 초 걸려요.", "Once open, reads are instant. Saves take seconds.")}>
-      <div className="c-text">
-        <p>{L("열어 둔 데이터는 앱 안에서 읽어서 몇 ms면 돼요.", "Data you already opened is read inside your app in milliseconds.")}</p>
+    <section className="row" id="fit" aria-labelledby="fit-title">
+      <motion.div className="row-text" {...rise}>
+        <h2 id="fit-title" className="h2">
+          {L("가끔 바뀌는 데이터에 맞아요.", "For data that changes now and then.")}
+        </h2>
+      </motion.div>
+      <motion.div className="prose" {...rise}>
         <p>
           {L(
-            "GitHub에 저장하거나 GitHub에서 새로 읽을 땐 API 왕복과 커밋 시간이 그대로 들어가요.",
-            "Saving to GitHub, or reading fresh from it, costs an API round trip and a commit.",
+            "확장 프로그램이나 작은 도구의 설정, 할 일, 기록 같은 거요. 한 번 열고 나면 읽기는 앱 안에서 끝나요. 저장은 GitHub를 몇 번 오가야 해서 몇 초 걸려요.",
+            "Settings, todos and notes for an extension or a small tool. Once it's open, reads stay inside your app. A save makes a few trips to GitHub, so it takes seconds.",
           )}
         </p>
-      </div>
-      <div className="bench">
-        <div className="bench-top">
-          <div className="tabs" role="group" aria-label={L("저장 방식", "Storage")} style={{ marginTop: 0 }}>
-            <button type="button" className={where === "plain" ? "tab on" : "tab"} aria-pressed={where === "plain"} onClick={() => setWhere("plain")}>
-              {L("평문", "plaintext")}
-            </button>
-            <button type="button" className={where === "enc" ? "tab on" : "tab"} aria-pressed={where === "enc"} onClick={() => setWhere("enc")}>
-              {L("암호화", "encrypted")}
-            </button>
-          </div>
-          <div className="legend">
-            <span>
-              <i className="sw-local" />
-              {L(`로컬 · 행 ${bench.localRows}개`, `local · ${bench.localRows} rows`)}
-            </span>
-            <span>
-              <i className="sw-gh" />
-              {L(`실제 GitHub 저장소 · 행 ${bench.ghRows}개`, `live GitHub repo · ${bench.ghRows} rows`)}
-            </span>
-          </div>
-        </div>
-        <div className="bars">
-          {bench.ops.map((op) => (
-            <div className="bar-row" key={op.en}>
-              <span className="bar-name">{L(op.ko, op.en)}</span>
-              <div className="bar-pair">
-                {pair.map((m, j) => (
-                  <div className="bar-line" key={m}>
-                    <motion.span
-                      className={j === 0 ? "bar bar-local" : "bar bar-gh"}
-                      initial={{ width: 0 }}
-                      whileInView={{ width: w(op.t[m]) }}
-                      animate={{ width: w(op.t[m]) }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.8, ease }}
-                    />
-                    <span className="bar-val">{fmt(op.t[m])}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="bench-foot">
+        <p>
           {L(
-            `# ${bench.date}에 쟀어요 · ${bench.machine} · 로그 눈금 · 전체 표는 `,
-            `# measured ${bench.date} · ${bench.machine} · log scale · full tables in `,
+            "1초에 여러 번 저장하거나, 여러 곳에서 동시에 쓰거나, 큰 데이터를 훑어야 하면 다른 DB를 쓰세요. 사용자 본인 토큰으로도 닿으면 안 되는 값은 넣지 마세요.",
+            "If you save many times a second, write from many places at once or scan big data, use another database. Keep out anything the user's own token must never reach.",
           )}
-          <a href={`${DOCS}/BENCHMARKS.md`}>docs/BENCHMARKS.md</a>
         </p>
-      </div>
-    </Commit>
+        <p className="aside">
+          {L(
+            `${bench.date}에 ${bench.machine}에서 재 보니 ${bench.localRows}행에서 찾기는 ${bench.localSelectMs}ms, 실제 GitHub 저장소에 ${bench.ghRows}행 넣기는 ${bench.ghInsertS}초 걸렸어요. `,
+            `Measured ${bench.date} on an ${bench.machine}: finding rows among ${bench.localRows} took ${bench.localSelectMs} ms, writing ${bench.ghRows} rows to a live GitHub repo took ${bench.ghInsertS} s. `,
+          )}
+          <a href={`${DOCS}/BENCHMARKS.md`}>{L("전체 결과", "Full results")}</a>
+        </p>
+      </motion.div>
+    </section>
   );
 }
 
-function Fit({ on }: { on: string }) {
-  const L = useL();
-  const good = [
-    L("앱마다 DB 저장소를 하나씩 두고 싶을 때", "You want one database repo per app"),
-    L("확장 프로그램이나 정적 웹처럼 서버가 없는 앱", "An extension, a static site, an agent, a small tool"),
-    L("설정, 할 일, 기록처럼 가끔 바뀌는 데이터", "Data that changes now and then: settings, todos, notes"),
-    L("바뀐 이력을 Git 기록으로 남기고 싶을 때", "You want the history to just be Git history"),
-  ];
-  const bad = [
-    L("1초에도 여러 번 저장하는 서비스", "A service that saves many times a second"),
-    L("여러 곳에서 동시에 빠르게 저장해야 할 때", "Many writers who all need to be fast"),
-    L("큰 데이터를 훑는 분석 쿼리", "Big analytics queries"),
-    L("비밀 키처럼 사용자 토큰에 닿으면 안 되는 데이터", "Secrets, or anything a user's token must never reach"),
-  ];
-  return (
-    <Commit id="fit" hash="13d0ccf" date="Mon Jun 15 2026" on={on} title={L("작은 앱이라면 저장소 하나로 충분해요.", "For a small app, one repo is enough.")}>
-      <div className="fit">
-        <Diff file={L("잘-맞아요.md", "good-fit.md")} lines={[["hunk", L("@@ 잘 맞아요 @@", "@@ good fit @@")], ...good.map((g): Line => ["add", ` ${g}`])]} wrap />
-        <Diff file={L("다른-DB가-나아요.md", "use-another-db.md")} lines={[["hunk", L("@@ 이럴 땐 다른 DB가 나아요 @@", "@@ pick another database for @@")], ...bad.map((g): Line => ["del", ` ${g}`])]} wrap />
-      </div>
-    </Commit>
-  );
-}
+const Page = styled.div`
+  .h1 {
+    font: 400 clamp(46px, 4.4vw, 62px) / 1.18 var(--head);
+    letter-spacing: 0;
+    font-kerning: normal;
+  }
+  .h1 .ln { display: block; }
+  [data-lang="en"] & .h1 { line-height: 1.08; letter-spacing: 0.005em; }
+  .h1-dot { display: inline-block; width: 0.2em; height: 0.2em; margin-left: 0.07em; border-radius: 50%; background: var(--accent); vertical-align: baseline; }
 
-function Reopen({ on }: { on: string }) {
-  const L = useL();
-  const open = [
-    L("manifest.json을 읽어요", "Read manifest.json"),
-    L("스냅샷은 순번이 맞을 때만 써요", "Use a snapshot only if its number matches"),
-    L("아니면 적힌 로그만 차례로 다시 실행해요", "Otherwise play back the listed logs in order"),
-    L("다 읽은 행으로 인덱스를 다시 만들어요", "Rebuild the indexes from the rows"),
-  ];
-  return (
-    <Commit id="reopen" hash="5337d4c" date="Sun Jun 14 2026" on={on} title={L("저장하다 끊겨도 데이터가 안 꼬여요.", "A cut-off save won't mess up your data.")}>
-      <div className="c-text">
-        <p>{L("변경은 manifest.json에 이름이 올라가야 확정돼요.", "A change counts only once manifest.json lists it.")}</p>
-        <p>{L("중간에 끊겨서 남은 파일은 열 때 그냥 건너뛰어요.", "Files left behind by a cut-off save are skipped when you open the database.")}</p>
-      </div>
-      <pre className="tree" aria-label={L("manifest.json과 로그 파일", "manifest.json and log files")}>
-        <span>
-          manifest.json <span className="dim">sequence 3</span>
-        </span>
-        {"\n"}
-        {[1, 2, 3].map((n) => (
-          <span key={n}>
-            <span className="dim">├── </span>
-            <span className="f">{seg(n)}.json</span>
-            {"   "}
-            <span className="ok">✓ {L("읽어요", "read")}</span>
-            {"\n"}
-          </span>
-        ))}
-        <span className="skip-row">
-          <span>└── </span>
-          <span className="f">{seg(4)}.json</span>
-          {"   "}✗ {L("건너뛰어요", "skipped")}
-        </span>
-      </pre>
-      <p className="note">{L("4번은 끊긴 저장이 남긴 파일이라 manifest.json에 없어요.", "File 4 was left by a cut-off save, so manifest.json never lists it.")}</p>
-      <ol className="steps" aria-label={L("다시 열 때", "When you reopen")}>
-        {open.map((s, i) => (
-          <motion.li key={i} {...item(i)} style={{ gridTemplateColumns: "34px minmax(0, 1fr)" }}>
-            <span className="n">{i + 1}.</span>
-            <span>{s}</span>
-          </motion.li>
-        ))}
-      </ol>
-    </Commit>
-  );
-}
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 56px;
+    align-items: start;
+    min-height: min(calc(100svh - 60px), 780px);
+    padding: 96px 0 64px;
+  }
+  .hero-text { padding-top: 36px; }
+  .lede { margin-top: 28px; max-width: 27em; color: var(--ink-2); font-size: 19px; line-height: 1.6; letter-spacing: -0.01em; }
 
-function Root({ on }: { on: string }) {
-  const L = useL();
-  return (
-    <Commit id="root" hash="0496628" date="Mon Jun 8 2026" on={on} root title={L("저장소 하나 만들면 준비 끝이에요.", "Make a repo. That's the setup.")}>
-      <Install />
-      <div className="links">
-        <a href={GITHUB}>{L("GitHub에서 보기", "View on GitHub")}</a>
-        <a href={NPM}>npm</a>
-        <a href={`${DOCS}/ARCHITECTURE.md`}>{L("설계 문서", "Architecture")}</a>
-      </div>
-      <p className="note">{L("MIT 라이선스 · 브라우저와 Node 20.19 이상", "MIT license · browsers and Node 20.19+")}</p>
-    </Commit>
-  );
-}
+  .install { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 460px; margin-top: 36px; padding: 0 8px 0 20px; height: 56px; background: var(--wash); color: var(--ink); border-radius: ${radius.sm}px; box-shadow: inset 0 0 0 1px var(--line); }
+  .install code { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .install .dollar { color: var(--accent); margin-right: 12px; }
+  .install .copy { flex: none; padding: 7px 12px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font: 500 13px/1 var(--sans); cursor: pointer; }
+  .install .copy:hover { background: var(--sel); color: var(--ink); }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 20px; }
+  .btn { display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: ${radius.sm}px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 16px; text-decoration: none; }
+  .btn:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+  .quiet { color: var(--ink-2); font-size: 16px; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 5px; }
+  .quiet:hover { color: var(--ink); text-decoration-color: currentColor; }
+
+  .proof { min-width: 0; background: var(--panel); border: 1px solid var(--line-2); border-radius: ${radius.md}px; font-size: 13px; line-height: 1.55; overflow: hidden; }
+  [data-scheme="dark"] & .proof { border-color: var(--line); }
+  .p-code { padding: 14px 0 12px; border-bottom: 1px solid var(--line); }
+  .p-file { padding: 0 20px 8px; color: var(--ink-3); font: 12px/1.4 var(--mono); }
+  .p-line { display: grid; grid-template-columns: 28px minmax(0, 1fr); width: 100%; padding: 6px 20px 6px 0; border: 0; background: none; text-align: left; color: var(--ink-2); font: 13px/1.5 var(--mono); }
+  button.p-line { cursor: pointer; }
+  button.p-line:hover { color: var(--ink); background: var(--sel); }
+  .p-line.on { background: var(--sel); color: var(--ink); }
+  .p-line.ctx { color: var(--ink-3); }
+  .p-line code { font-size: inherit; padding-left: 2ch; text-indent: -2ch; }
+  .gut { text-align: center; color: var(--accent); font-weight: 700; }
+
+  .p-line.later { color: var(--ink-3); }
+
+  .p-log { padding: 16px 20px 20px; }
+  .p-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .p-where { color: var(--ink-3); font: 12px/1.4 var(--mono); }
+  .p-where b { color: var(--ink); font-weight: 600; }
+  .graph { position: relative; margin-top: 14px; }
+  .graph::before { content: ""; position: absolute; left: 4px; top: 10px; bottom: 10px; width: 1.5px; background: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .graph.one::before { display: none; }
+  .c { position: relative; padding: 4px 0; }
+  .c-msg { display: flex; align-items: center; gap: 14px; color: var(--ink-3); font: 13px/1.5 var(--mono); }
+  .c.now .c-msg { color: var(--ink); font-weight: 600; font-size: 14px; }
+  .node { position: relative; z-index: 1; width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent); }
+  .c.now .node { background: var(--accent); box-shadow: none; }
+  .c.next .c-msg { color: var(--ink-3); font: 13px/1.5 var(--sans); }
+  .c.next .node { box-shadow: none; border: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent); }
+  .p-files { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 10px 0 10px 24px; }
+  .f-path { display: flex; gap: 10px; color: var(--ink-2); font: 12.5px/1.45 var(--mono); }
+  .st { width: 12px; flex: none; color: var(--ink-3); font-weight: 700; }
+  .st.add { color: var(--add); }
+  .f-body { margin: 3px 0 0 22px; color: var(--ink); font: 13px/1.5 var(--mono); }
+  .f-body.dim { color: var(--ink-3); }
+  .f-body.enc { color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .p-foot { padding: 12px 20px; border-top: 1px solid var(--line); background: var(--wash); }
+  .seg { display: inline-flex; flex: none; padding: 2px; border: 1px solid var(--line-2); border-radius: ${radius.sm}px; }
+  .seg button { padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font: 500 12.5px/1.3 var(--sans); cursor: pointer; }
+  .seg button.on { background: var(--ink); color: var(--page); }
+  .p-note { color: var(--ink-3); font-size: 12px; line-height: 1.45; }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 64px;
+    align-items: start;
+    padding: 112px 0;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 60px;
+  }
+  .h2 { font: 700 clamp(26px, 2.4vw, 32px) / 1.3 var(--sans); letter-spacing: -0.015em; }
+  [data-lang="ko"] & .h2 { letter-spacing: -0.03em; }
+  .body { margin-top: 20px; color: var(--ink-2); font-size: 17px; line-height: 1.65; max-width: 30em; }
+  .body + .body { margin-top: 12px; }
+  .aside { margin-top: 24px; color: var(--ink-3); font-size: 14px; line-height: 1.6; max-width: 32em; }
+  .aside a { color: var(--ink-2); text-underline-offset: 4px; }
+
+  .snippet { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: ${radius.md}px; overflow: hidden; }
+  .snip-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 20px; border-bottom: 1px solid var(--line); color: var(--ink-3); font: 12px/1.4 var(--mono); }
+  .snip-top .copy { padding: 5px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: none; color: var(--ink-2); font: 500 12px/1 var(--sans); cursor: pointer; }
+  .snip-top .copy:hover { color: var(--ink); }
+  .code { margin: 0; padding: 18px 20px 20px; overflow-x: auto; font-size: 13px; line-height: 1.65; color: var(--ink); }
+  .tk-kw { color: var(--accent); }
+  .tk-st { color: var(--add); }
+  .tk-fn { color: var(--ink); font-weight: 600; }
+  .tk-cm, .tk-nm { color: var(--ink-3); }
+
+  .prose { display: grid; gap: 16px; max-width: 36em; padding-top: 6px; }
+  .prose p:not(.aside) { color: var(--ink-2); font-size: 18px; line-height: 1.65; }
+  .prose .aside { margin-top: 8px; }
+
+  @media (max-width: 960px) {
+    .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 48px; padding: 48px 0 72px; }
+    .p-log { min-height: 0; }
+    .hero-text { padding-top: 0; }
+    .row { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 80px 0; }
+  }
+  @media (max-width: 640px) {
+    .h1 { font-size: 46px; }
+    .hero { padding: 36px 0 64px; gap: 40px; }
+    .lede { font-size: 17px; margin-top: 20px; }
+    .install { margin-top: 28px; height: 52px; padding-left: 16px; }
+    .install code { font-size: 14px; }
+    .p-line { grid-template-columns: 22px minmax(0, 1fr); padding-right: 14px; font-size: 12px; }
+    .p-file { padding-left: 14px; }
+    .p-log { padding: 14px 14px 16px; }
+    .p-files { margin-left: 24px; }
+    .f-path { font-size: 12px; }
+    .f-body { font-size: 12px; margin-left: 0; }
+    .p-foot { padding: 12px 14px; }
+    .p-head { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .p-head .seg { order: -1; }
+    .c.now .c-msg { font-size: 13px; }
+    .row { padding: 64px 0; }
+    .prose p:not(.aside) { font-size: 17px; }
+    .code { font-size: 12px; padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  }
+`;
