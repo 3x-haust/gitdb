@@ -124,7 +124,10 @@ const Root = styled.div`
 
   @media (max-width: 640px) {
     .top-in, main { padding-left: 20px; padding-right: 20px; }
-    .top-in { height: 54px; }
+    .top-in { height: 54px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+    .top { padding-top: env(safe-area-inset-top); }
+    .brand { padding: 10px 0; margin: -10px 0; }
+    .nav-x { display: inline-flex; align-items: center; min-height: 44px; padding-top: 0; padding-bottom: 0; }
     .hide-s { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
