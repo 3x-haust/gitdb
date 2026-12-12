@@ -365,9 +365,21 @@ const Page = styled.div`
     .h1 { font-size: 46px; }
     .hero { padding: 36px 0 64px; gap: 40px; }
     .lede { font-size: 17px; margin-top: 20px; }
-    .install { margin-top: 28px; height: 52px; padding-left: 16px; }
+    .install { margin-top: 28px; height: 52px; padding: 0 4px 0 16px; gap: 8px; }
     .install code { font-size: 14px; }
-    .p-line { grid-template-columns: 22px minmax(0, 1fr); padding-right: 14px; font-size: 12px; }
+    .install .copy { min-height: 44px; padding: 0 12px; }
+    .quiet { padding: 10px 0; }
+    .p-code { padding-bottom: 8px; }
+    .p-line { grid-template-columns: 22px minmax(0, 1fr); align-content: center; padding: 10px 14px 10px 0; font-size: 12px; }
+    button.p-line { min-height: 44px; }
+    .seg button { position: relative; }
+    .seg button::after { content: ""; position: absolute; inset: -10px 0; }
+    .snip-top .copy { position: relative; }
+    .snip-top .copy::after { content: ""; position: absolute; inset: -10px -8px -12px; }
+    .aside { font-size: 15px; }
+    .aside a { display: inline-block; padding: 11px 0; margin: -11px 0; }
+    #fit { gap: 20px; }
+    .prose { padding-top: 0; }
     .p-file { padding-left: 14px; }
     .p-log { padding: 14px 14px 16px; }
     .p-files { margin-left: 24px; }
@@ -379,6 +391,13 @@ const Page = styled.div`
     .c.now .c-msg { font-size: 13px; }
     .row { padding: 64px 0; }
     .prose p:not(.aside) { font-size: 17px; }
-    .code { font-size: 12px; padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .code { font-size: 12px; padding: 14px; white-space: pre-wrap; overflow-wrap: break-word; }
+    .code .cl { display: block; padding-left: calc((var(--ind) + 2) * 1ch); text-indent: calc((var(--ind) + 2) * -1ch); }
+  }
+  @media (max-width: 380px) {
+    .install { padding-left: 14px; }
+    .install code { font-size: 13px; }
+    .install .dollar { margin-right: 8px; }
+    .install .copy { padding: 0 10px; }
   }
 `;

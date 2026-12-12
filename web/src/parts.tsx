@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { usePrefs, type Lang } from "@axolotl/kit";
 
@@ -85,19 +85,35 @@ function tokenize(src: string, lang: "ts" | "sh" | "json" | "sql"): Tok[] {
   return out;
 }
 
+function toLines(toks: Tok[]): { toks: Tok[]; indent: number }[] {
+  const lines: Tok[][] = [[]];
+  for (const tok of toks) {
+    tok.t.split("\n").forEach((part, i) => {
+      if (i > 0) lines.push([]);
+      if (part) lines[lines.length - 1].push({ t: part, c: tok.c });
+    });
+  }
+  return lines.map((line) => ({ toks: line, indent: /^ */.exec(line.map((tok) => tok.t).join(""))?.[0].length ?? 0 }));
+}
+
 export function Code({ src, lang = "ts", className }: { src: string; lang?: "ts" | "sh" | "json" | "sql"; className?: string }) {
   return (
     <pre className={className ? `code ${className}` : "code"}>
       <code>
-        {tokenize(src, lang).map((tok, i) =>
-          tok.c ? (
-            <span key={i} className={`tk-${tok.c}`}>
-              {tok.t}
-            </span>
-          ) : (
-            tok.t
-          ),
-        )}
+        {toLines(tokenize(src, lang)).map((line, n, all) => (
+          <span key={n} className="cl" style={{ "--ind": line.indent } as CSSProperties}>
+            {line.toks.map((tok, i) =>
+              tok.c ? (
+                <span key={i} className={`tk-${tok.c}`}>
+                  {tok.t}
+                </span>
+              ) : (
+                tok.t
+              ),
+            )}
+            {n < all.length - 1 ? "\n" : ""}
+          </span>
+        ))}
       </code>
     </pre>
   );
