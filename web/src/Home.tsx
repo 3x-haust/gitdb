@@ -32,7 +32,7 @@ function Hero() {
           {L(
             <>
               <span className="ln">저장하면</span> <span className="ln">커밋이 하나</span> <span className="ln">
-                생깁니다
+                생겨요
                 <span className="h1-dot" aria-hidden="true" />
               </span>
             </>,
@@ -252,40 +252,45 @@ function Fit() {
 
 const Page = styled.div`
   .h1 {
-    font: 400 clamp(46px, 4.4vw, 62px) / 1.18 var(--head);
+    font: 400 clamp(42px, 5.45vw, 76px) / 1.18 var(--head);
     letter-spacing: 0;
     font-kerning: normal;
   }
-  .h1 .ln { display: block; }
+  .h1 .ln { display: inline-block; }
+  .h1 .ln:nth-child(2) { color: var(--accent); }
   [data-lang="en"] & .h1 { line-height: 1.08; letter-spacing: 0.005em; }
   .h1-dot { display: inline-block; width: 0.2em; height: 0.2em; margin-left: 0.07em; border-radius: 50%; background: var(--accent); vertical-align: baseline; }
 
-  .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    gap: 56px;
-    align-items: start;
-    min-height: min(calc(100svh - 60px), 780px);
-    padding: 96px 0 64px;
-  }
-  .hero-text { padding-top: 36px; }
-  .lede { margin-top: 28px; max-width: 27em; color: var(--ink-2); font-size: 19px; line-height: 1.6; letter-spacing: -0.01em; }
+  .hero { padding: 72px 0 80px; display: grid; gap: 40px; }
+  .hero-text { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(348px, 1fr); gap: 20px 48px; }
+  .h1 { grid-column: 1 / -1; }
+  .lede { max-width: 31em; color: var(--ink-2); font-size: 18px; line-height: 1.6; letter-spacing: -0.01em; text-wrap: pretty; }
 
-  .install { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 460px; margin-top: 36px; padding: 0 8px 0 20px; height: 56px; background: var(--wash); color: var(--ink); border-radius: ${radius.sm}px; box-shadow: inset 0 0 0 1px var(--line); }
+  .install { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-width: 0; padding: 0 8px 0 20px; height: 56px; background: var(--wash); color: var(--ink); border-radius: ${radius.sm}px; box-shadow: inset 0 0 0 1px var(--line); }
   .install code { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .install .dollar { color: var(--accent); margin-right: 12px; }
   .install .copy { flex: none; padding: 7px 12px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font: 500 13px/1 var(--sans); cursor: pointer; }
   .install .copy:hover { background: var(--sel); color: var(--ink); }
 
-  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 20px; }
-  .btn { display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: ${radius.sm}px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 16px; text-decoration: none; }
-  .btn:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+  .btn { font-weight: 600; color: var(--accent); text-underline-offset: 5px; }
+  .btn:hover { color: var(--ink); }
   .quiet { color: var(--ink-2); font-size: 16px; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 5px; }
   .quiet:hover { color: var(--ink); text-decoration-color: currentColor; }
 
   .proof { min-width: 0; background: var(--panel); border: 1px solid var(--line-2); border-radius: ${radius.md}px; font-size: 13px; line-height: 1.55; overflow: hidden; }
   [data-scheme="dark"] & .proof { border-color: var(--line); }
-  .p-code { padding: 14px 0 12px; border-bottom: 1px solid var(--line); }
+  .p-code {
+    --ink: #fffaf2; --ink-2: #edeae6; --ink-3: #b6b5b0; --accent: #ff865a; --sel: #41342f;
+    background: #1b1a19; padding: 24px 0;
+  }
+  @media (min-width: 961px) {
+    .proof { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .p-foot { grid-column: 1 / -1; }
+    .p-code .p-line { padding-block: 12px; font-size: 14px; }
+    .p-code .p-file { padding-bottom: 20px; }
+    .proof .p-log { padding: 24px; min-height: 340px; }
+  }
   .p-file { padding: 0 20px 8px; color: var(--ink-3); font: 12px/1.4 var(--mono); }
   .p-line { display: grid; grid-template-columns: 28px minmax(0, 1fr); width: 100%; padding: 6px 20px 6px 0; border: 0; background: none; text-align: left; color: var(--ink-2); font: 13px/1.5 var(--mono); }
   button.p-line { cursor: pointer; }
@@ -323,7 +328,7 @@ const Page = styled.div`
   .seg { display: inline-flex; flex: none; padding: 2px; border: 1px solid var(--line-2); border-radius: ${radius.sm}px; }
   .seg button { padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font: 500 12.5px/1.3 var(--sans); cursor: pointer; }
   .seg button.on { background: var(--ink); color: var(--page); }
-  .p-note { color: var(--ink-3); font-size: 12px; line-height: 1.45; }
+  .p-note { color: var(--ink-2); font-size: 13px; line-height: 1.45; }
 
   .row {
     display: grid;
@@ -338,7 +343,7 @@ const Page = styled.div`
   [data-lang="ko"] & .h2 { letter-spacing: -0.03em; }
   .body { margin-top: 20px; color: var(--ink-2); font-size: 17px; line-height: 1.65; max-width: 30em; }
   .body + .body { margin-top: 12px; }
-  .aside { margin-top: 24px; color: var(--ink-3); font-size: 14px; line-height: 1.6; max-width: 32em; }
+  .aside { margin-top: 24px; color: var(--ink-2); font-size: 14px; line-height: 1.6; max-width: 32em; }
   .aside a { color: var(--ink-2); text-underline-offset: 4px; }
 
   .snippet { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: ${radius.md}px; overflow: hidden; }
@@ -358,11 +363,13 @@ const Page = styled.div`
   @media (max-width: 960px) {
     .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 48px; padding: 48px 0 72px; }
     .p-log { min-height: 0; }
-    .hero-text { padding-top: 0; }
+    .hero-text { display: block; }
+    .lede, .actions { margin-top: 20px; }
+    .install { max-width: 460px; margin-top: 24px; }
     .row { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 80px 0; }
   }
   @media (max-width: 640px) {
-    .h1 { font-size: 46px; }
+    .h1 { font-size: clamp(32px, 9vw, 48px); text-wrap: balance; }
     .hero { padding: 36px 0 64px; gap: 40px; }
     .lede { font-size: 17px; margin-top: 20px; }
     .install { margin-top: 28px; height: 52px; padding: 0 4px 0 16px; gap: 8px; }
