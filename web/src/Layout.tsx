@@ -10,7 +10,7 @@ import { Mark, useL, useLang, Wordmark } from "./parts";
 function useInitialHash() {
   useEffect(() => {
     const hash = useRoute.getState().hash;
-    if (hash.length > 1 && !history.state?.y)
+    if (hash.length > 1 && history.state?.y == null)
       requestAnimationFrame(() => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView());
   }, []);
 }
